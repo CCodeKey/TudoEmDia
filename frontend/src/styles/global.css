@@ -1968,6 +1968,14 @@ textarea.entrada {
   scroll-margin-top: 98px;
 }
 
+/* Rolagem suave nos links de âncora (topo e rodapé), apenas na landing
+   e respeitando quem prefere movimento reduzido */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing) {
+    scroll-behavior: smooth;
+  }
+}
+
 .landing__heroi {
   padding: clamp(128px, 13vw, 164px) 0 clamp(48px, 7vw, 88px);
   background-color: var(--cor-superficie);
