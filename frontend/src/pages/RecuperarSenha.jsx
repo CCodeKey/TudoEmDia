@@ -38,7 +38,7 @@ export function RecuperarSenha() {
       <Vazio
         icone={MailCheck}
         titulo="Confira seu e-mail"
-        descricao={`Se houver uma conta com ${email.trim()}, enviamos um link para criar uma nova senha. Ele vale por 30 minutos e só pode ser usado uma vez. Confira também a caixa de spam.`}
+        descricao={`Se houver uma conta com ${email.trim()}, enviamos um link para criar uma nova senha. Ele vale por 9 minutos e só pode ser usado uma vez. Confira também a caixa de spam.`}
         acao={<Link to="/login">Voltar para o login</Link>}
       />
     );

@@ -78,8 +78,8 @@ class RecuperacaoSenhaServiceTest {
 		String token = link.group(1);
 		assertThat(token).hasSize(43);
 		assertThat(salvo.getValue().getTokenHash()).isEqualTo(TokenSeguro.hash(token)).doesNotContain(token);
-		assertThat(salvo.getValue().getDataExpiracao()).isEqualTo(agora.plusMinutes(30));
-		assertThat(texto.getValue()).contains("Olá, Ana.", "30 minutos", "uma vez");
+		assertThat(salvo.getValue().getDataExpiracao()).isEqualTo(agora.plusMinutes(9));
+		assertThat(texto.getValue()).contains("Olá, Ana.", "9 minutos", "uma vez");
 	}
 
 	@Test

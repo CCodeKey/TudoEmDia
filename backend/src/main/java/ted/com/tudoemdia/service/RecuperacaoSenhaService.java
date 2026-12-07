@@ -20,7 +20,7 @@ import ted.com.tudoemdia.repository.UsuarioRepository;
 public class RecuperacaoSenhaService {
 
 	// RN98
-	static final Duration VALIDADE = Duration.ofMinutes(30);
+	static final Duration VALIDADE = Duration.ofMinutes(9);
 	// RN97: evita encher a caixa de alguém com pedidos repetidos
 	static final Duration INTERVALO_ENTRE_ENVIOS = Duration.ofMinutes(1);
 

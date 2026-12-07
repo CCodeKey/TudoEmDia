@@ -46,7 +46,7 @@ export function RedefinirSenha() {
       <Vazio
         icone={MailX}
         titulo="Link inválido ou expirado"
-        descricao="O link de redefinição vale por 30 minutos e só pode ser usado uma vez. Peça um novo para continuar."
+        descricao="O link de redefinição vale por 9 minutos e só pode ser usado uma vez. Peça um novo para continuar."
         acao={<Link to="/recuperar-senha">Pedir um novo link</Link>}
       />
     );
