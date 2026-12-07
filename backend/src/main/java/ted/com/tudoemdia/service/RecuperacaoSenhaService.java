@@ -12,6 +12,7 @@ import ted.com.tudoemdia.dto.auth.RedefinicaoSenhaRequest;
 import ted.com.tudoemdia.exception.RegraNegocioException;
 import ted.com.tudoemdia.model.RecuperacaoSenha;
 import ted.com.tudoemdia.model.Usuario;
+import ted.com.tudoemdia.repository.DispositivoConhecidoRepository;
 import ted.com.tudoemdia.repository.RecuperacaoSenhaRepository;
 import ted.com.tudoemdia.repository.UsuarioRepository;
 
@@ -30,16 +31,19 @@ public class RecuperacaoSenhaService {
 
 	private final RecuperacaoSenhaRepository recuperacaoRepository;
 	private final UsuarioRepository usuarioRepository;
+	private final DispositivoConhecidoRepository dispositivoRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final EmailService emailService;
 	private final EnderecoFrontend enderecoFrontend;
 	private final Clock clock;
 
 	public RecuperacaoSenhaService(RecuperacaoSenhaRepository recuperacaoRepository,
-			UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, EmailService emailService,
-			EnderecoFrontend enderecoFrontend, Clock clock) {
+			UsuarioRepository usuarioRepository, DispositivoConhecidoRepository dispositivoRepository,
+			PasswordEncoder passwordEncoder, EmailService emailService, EnderecoFrontend enderecoFrontend,
+			Clock clock) {
 		this.recuperacaoRepository = recuperacaoRepository;
 		this.usuarioRepository = usuarioRepository;
+		this.dispositivoRepository = dispositivoRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.emailService = emailService;
 		this.enderecoFrontend = enderecoFrontend;
@@ -95,6 +99,9 @@ public class RecuperacaoSenhaService {
 		// Quem provou ter acesso ao e-mail sai do bloqueio por tentativas erradas (RN06)
 		usuario.setTentativasLoginFalhas(0);
 		usuario.setBloqueadoAte(null);
+		// Encerra todas as sessões abertas: quem entrou com a senha antiga perde o acesso na hora (RN99, RN100).
+		// Sem dispositivos, o próximo login é o primeiro da conta e não gera aviso (RN95)
+		dispositivoRepository.excluirDoUsuario(usuarioId);
 
 		emailService.enviarEmSegundoPlano(usuario.getEmail(), ASSUNTO_SENHA_ALTERADA,
 				textoSenhaAlterada(usuario.getNome()), false);
@@ -127,7 +134,8 @@ public class RecuperacaoSenhaService {
 		return """
 				Olá, %s.
 
-				A senha da sua conta no TudoEmDia acabou de ser alterada.
+				A senha da sua conta no TudoEmDia acabou de ser alterada, e todas as sessões abertas \
+				foram encerradas. Entre de novo com a nova senha nos seus dispositivos.
 
 				Se foi você, não precisa fazer nada.
 

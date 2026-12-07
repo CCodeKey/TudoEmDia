@@ -29,6 +29,7 @@ import ted.com.tudoemdia.dto.auth.RedefinicaoSenhaRequest;
 import ted.com.tudoemdia.exception.RegraNegocioException;
 import ted.com.tudoemdia.model.RecuperacaoSenha;
 import ted.com.tudoemdia.model.Usuario;
+import ted.com.tudoemdia.repository.DispositivoConhecidoRepository;
 import ted.com.tudoemdia.repository.RecuperacaoSenhaRepository;
 import ted.com.tudoemdia.repository.UsuarioRepository;
 
@@ -41,10 +42,11 @@ class RecuperacaoSenhaServiceTest {
 	private final LocalDateTime agora = LocalDateTime.now(clock);
 	private final RecuperacaoSenhaRepository recuperacaoRepository = mock(RecuperacaoSenhaRepository.class);
 	private final UsuarioRepository usuarioRepository = mock(UsuarioRepository.class);
+	private final DispositivoConhecidoRepository dispositivoRepository = mock(DispositivoConhecidoRepository.class);
 	private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
 	private final EmailService emailService = mock(EmailService.class);
 	private final RecuperacaoSenhaService recuperacaoSenhaService = new RecuperacaoSenhaService(recuperacaoRepository,
-			usuarioRepository, passwordEncoder, emailService,
+			usuarioRepository, dispositivoRepository, passwordEncoder, emailService,
 			new EnderecoFrontend("https://app.tudoemdia.com.br", true), clock);
 	private final Usuario usuario = new Usuario();
 
@@ -113,6 +115,8 @@ class RecuperacaoSenhaServiceTest {
 		assertThat(usuario.getSenha()).isEqualTo("hash-novo");
 		assertThat(usuario.getTentativasLoginFalhas()).isZero();
 		assertThat(usuario.getBloqueadoAte()).isNull();
+		// Todas as sessões abertas são encerradas (RN99)
+		verify(dispositivoRepository).excluirDoUsuario("u1");
 		verify(emailService).enviarEmSegundoPlano(eq("ana@empresa.com"),
 				eq(RecuperacaoSenhaService.ASSUNTO_SENHA_ALTERADA), anyString(), eq(false));
 	}
@@ -139,6 +143,7 @@ class RecuperacaoSenhaServiceTest {
 				.redefinir(new RedefinicaoSenhaRequest("token-valido", "NovaSenha1")))
 				.isInstanceOf(RegraNegocioException.class);
 		assertThat(usuario.getSenha()).isEqualTo("hash-antigo");
+		verify(dispositivoRepository, never()).excluirDoUsuario(any());
 	}
 
 	@Test

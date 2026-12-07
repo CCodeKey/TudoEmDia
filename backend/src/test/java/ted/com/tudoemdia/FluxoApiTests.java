@@ -441,7 +441,11 @@ class FluxoApiTests {
 	// RN97 a RN99
 	@Test
 	void recuperaASenhaPorLinkDeUsoUnico() throws Exception {
-		novoUsuario("Tiago", "tiago@teste.com");
+		Cliente sessaoAberta = novoUsuario("Tiago", "tiago@teste.com");
+		Cliente outraSessao = new Cliente();
+		outraSessao.get("/api/auth/csrf");
+		assertThat(outraSessao.enviar("POST", "/api/auth/login", "{\"email\":\"tiago@teste.com\",\"senha\":\"Senha123\"}")
+				.status()).isEqualTo(200);
 		Cliente visitante = new Cliente();
 		visitante.get("/api/auth/csrf");
 
@@ -485,6 +489,9 @@ class FluxoApiTests {
 		assertThat(reuso.texto("detail")).isEqualTo("Este link de redefinição é inválido ou expirou. Peça um novo.");
 		verify(emailService, timeout(5000)).enviar(eq("tiago@teste.com"), eq("Sua senha do TudoEmDia foi alterada"),
 				anyString(), eq(false));
+		// As sessões abertas antes da troca caem na hora
+		assertThat(sessaoAberta.get("/api/auth/me").status()).isEqualTo(401);
+		assertThat(outraSessao.get("/api/auth/me").status()).isEqualTo(401);
 
 		assertThat(visitante.enviar("POST", "/api/auth/login", "{\"email\":\"tiago@teste.com\",\"senha\":\"Senha123\"}")
 				.status()).isEqualTo(401);

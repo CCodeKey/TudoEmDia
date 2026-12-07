@@ -16,7 +16,7 @@
 |  | RN96 | Um dispositivo sem login por mais de 30 dias deixa de ser conhecido. A exclusão da conta remove todos os dispositivos registrados. |
 |  | RN97 | Quem esqueceu a senha pede um link de redefinição informando o e-mail. A resposta é a mesma exista ou não uma conta com esse e-mail, e um novo link só é enviado depois de 1 minuto do anterior. |
 |  | RN98 | O link de redefinição vale por 9 minutos e só pode ser usado uma vez. Pedir um novo link invalida o anterior, e a exclusão da conta invalida os links pendentes. |
-|  | RN99 | A nova senha segue a RN03. Ao redefinir, o bloqueio por tentativas erradas (RN06) é liberado e o usuário recebe um e-mail avisando da troca. |
+|  | RN99 | A nova senha segue a RN03. Ao redefinir, o bloqueio por tentativas erradas (RN06) é liberado e o usuário recebe um e-mail avisando da troca. Todas as sessões abertas da conta são encerradas e os dispositivos reconhecidos são removidos, então o próximo login é tratado como o primeiro dispositivo da conta (RN95). |
 |  | RN100 | Em "Minha conta", o usuário pode desconectar qualquer dispositivo da lista, exceto o navegador que está usando (para esse, usa "Sair"). A sessão aberta no dispositivo é encerrada na hora, e um novo login nele conta como dispositivo novo (RN95). |
 | RF03 Cadastrar empresa | RN09 | O CNPJ é obrigatório, deve ser válido e não pode estar cadastrado em outra empresa. |
 |  | RN10 | Quem cadastra a empresa passa a ser o seu proprietário. |
