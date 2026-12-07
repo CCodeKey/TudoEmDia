@@ -143,34 +143,46 @@ export function PassosIniciais() {
         })}
       </ol>
 
-      <div className="passos__palco" aria-live="polite">
-        <div key={atual} className="passos__conteudo">
-          <div className="passos__texto">
-            <span className="passos__contador">
-              Etapa {atual + 1} de {PASSOS.length}
-            </span>
-            <h3>{titulo}</h3>
-            <p>{texto}</p>
-            <div className="passos__controles">
-              <button type="button" className="botao botao--fantasma" onClick={() => irPara(atual - 1)} aria-label="Etapa anterior">
-                <ChevronLeft size={18} aria-hidden />
-              </button>
-              <button type="button" className="botao botao--fantasma" onClick={() => irPara(atual + 1)} aria-label="Próxima etapa">
-                <ChevronRight size={18} aria-hidden />
-              </button>
+      <div className="passos__navegacao">
+        <button
+          type="button"
+          className="passos__seta passos__seta--anterior"
+          onClick={() => irPara(atual - 1)}
+          aria-label="Etapa anterior"
+        >
+          <ChevronLeft size={22} aria-hidden />
+        </button>
+
+        <div className="passos__palco" aria-live="polite">
+          <span className="passos__contador">
+            Etapa {atual + 1} de {PASSOS.length}
+          </span>
+          <div key={atual} className="passos__conteudo">
+            <div className="passos__texto">
+              <h3>{titulo}</h3>
+              <p>{texto}</p>
             </div>
-          </div>
-          <div className="passos-demo" aria-hidden>
-            <div className="passos-demo__barra">
-              <span />
-              <span />
-              <span />
-            </div>
-            <div className="passos-demo__corpo">
-              <Demo />
+            <div className="passos-demo" aria-hidden>
+              <div className="passos-demo__barra">
+                <span />
+                <span />
+                <span />
+              </div>
+              <div className="passos-demo__corpo">
+                <Demo />
+              </div>
             </div>
           </div>
         </div>
+
+        <button
+          type="button"
+          className="passos__seta passos__seta--proxima"
+          onClick={() => irPara(atual + 1)}
+          aria-label="Próxima etapa"
+        >
+          <ChevronRight size={22} aria-hidden />
+        </button>
       </div>
     </div>
   );

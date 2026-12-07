@@ -2587,8 +2587,64 @@ button.demo__indicador:hover {
   }
 }
 
+/* Setas de navegação ficam fora do card, uma de cada lado */
+.passos__navegacao {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "anterior palco proxima";
+  align-items: center;
+  gap: 20px;
+}
+
+/* Em telas largas as setas avançam para as margens e o card mantém a largura da trilha */
+@media (min-width: 1100px) {
+  .passos__navegacao {
+    margin-inline: -64px;
+  }
+}
+
+.passos__seta {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  /* Cinza discreto, como os botões fantasma, para não competir com o conteúdo */
+  border: 2px solid var(--cor-borda-forte);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cor-texto-2);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, transform 0.2s;
+}
+
+.passos__seta:hover {
+  background: var(--cor-superficie-2);
+  color: var(--cor-texto);
+}
+
+.passos__seta:active {
+  transform: scale(0.94);
+}
+
+.passos__seta:focus-visible {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: 3px;
+}
+
+.passos__seta--anterior {
+  grid-area: anterior;
+}
+
+.passos__seta--proxima {
+  grid-area: proxima;
+}
+
 .passos__palco {
-  padding: 32px;
+  grid-area: palco;
+  display: grid;
+  gap: 20px;
+  padding: 24px 32px 32px;
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio-g);
   background: var(--cor-superficie);
@@ -2616,11 +2672,16 @@ button.demo__indicador:hover {
   align-content: center;
 }
 
+/* Contador no topo do card, em destaque acima do conteúdo da etapa */
 .passos__contador {
+  justify-self: start;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--cor-primaria-suave);
   color: var(--cor-primaria);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -2630,17 +2691,6 @@ button.demo__indicador:hover {
 
 .passos__texto p {
   color: var(--cor-texto-2);
-}
-
-.passos__controles {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.passos__controles .botao {
-  width: 40px;
-  padding: 0;
 }
 
 /* Janela fictícia com a demonstração da etapa */
@@ -2800,7 +2850,17 @@ button.demo__indicador:hover {
   }
 
   .passos__palco {
-    padding: 20px;
+    padding: 16px 20px 20px;
+  }
+
+  /* No celular as setas descem para baixo do card, lado a lado */
+  .passos__navegacao {
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      "palco palco"
+      "anterior proxima";
+    justify-content: center;
+    gap: 16px;
   }
 
   .passos__rotulo {
