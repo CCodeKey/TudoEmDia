@@ -159,7 +159,7 @@ export function Landing() {
             <a href="#demonstracao">Demonstração</a>
             <a href="#recursos">Recursos</a>
             <a href="#como-funciona">Como funciona</a>
-            <a href="#equipe">Equipe</a>
+            <a href="#quem-faz">Equipe</a>
           </nav>
           <nav className="landing__acesso" aria-label="Acesso">
             <Link to="/login" className="botao botao--fantasma">
@@ -337,7 +337,6 @@ export function Landing() {
         <section className="landing__secao landing__secao--quem-faz" aria-labelledby="quem-faz">
           <div className="landing__largura landing__quem-faz">
             <div className="landing__quem-faz-texto">
-              <span className="landing__rotulo">Equipe</span>
               <h2 id="quem-faz">Quem faz o TudoEmDia</h2>
               <p>
                 O projeto foi idealizado e desenvolvido por esta equipe, do levantamento de requisitos à entrega do

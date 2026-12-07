@@ -3337,25 +3337,6 @@ button.demo__indicador:hover {
   gap: clamp(32px, 6vw, 88px);
 }
 
-.landing__rotulo {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-  color: var(--cor-primaria);
-  font-size: 0.78rem;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.landing__rotulo::before {
-  content: "";
-  width: 24px;
-  height: 2px;
-  background: currentColor;
-}
-
 .landing__quem-faz-texto p {
   max-width: 420px;
   margin-top: 14px;

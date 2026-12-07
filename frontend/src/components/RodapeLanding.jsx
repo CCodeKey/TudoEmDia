@@ -8,7 +8,7 @@ const COLUNAS = [
       { texto: 'Demonstração', ancora: '#demonstracao' },
       { texto: 'Recursos', ancora: '#recursos' },
       { texto: 'Como funciona', ancora: '#como-funciona' },
-      { texto: 'Quem faz', ancora: '#quem-faz' },
+      { texto: 'Equipe', ancora: '#quem-faz' },
     ],
   },
   {
