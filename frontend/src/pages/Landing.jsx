@@ -1,25 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
+  ArrowDown,
   ArrowRight,
   BellRing,
   Calculator,
   CalendarCheck,
-  ChartColumn,
-  Check,
-  FileDown,
+  ChevronDown,
+  CircleCheck,
+  Clock,
   FileLock2,
+  Mail,
   Repeat,
-  ShieldCheck,
   UserCog,
   UsersRound,
   Wallet,
 } from 'lucide-react';
+import fundoChamada from '../assets/cta-card.png';
+import { DemonstracaoSistema } from '../components/demonstracao/DemonstracaoSistema';
 import { IconeGithub, IconeLinkedin } from '../components/IconesMarcas';
 import { Marca } from '../components/Marca';
-import { Rodape } from '../components/Rodape';
-import { Selo } from '../components/ui/Selo';
+import { PassosIniciais } from '../components/PassosIniciais';
+import { RodapeLanding } from '../components/RodapeLanding';
 import { iniciais } from '../utils/formato';
+
+// Selos decorativos ao redor do título
+const SELOS_HEROI = [
+  { icone: Clock, texto: 'Vence em 3 dias', tom: 'aviso' },
+  { icone: CircleCheck, texto: 'Aluguel pago!', tom: 'sucesso' },
+  { icone: BellRing, texto: 'Alerta enviado', tom: 'info' },
+];
 
 // Funcionalidades do MVP (docs/01-escopo.md)
 const RECURSOS = [
@@ -35,6 +45,7 @@ const RECURSOS = [
   },
   {
     icone: BellRing,
+    destaque: true,
     titulo: 'Alertas antes do prazo',
     texto: 'E-mails 7, 3 e 1 dia antes e no dia do vencimento, para cada pessoa da equipe que precisa saber.',
   },
@@ -48,17 +59,6 @@ const RECURSOS = [
     titulo: 'Documentos com validade',
     texto: 'Alvarás, contratos e certidões guardados em um só lugar, com aviso de vencido. Sem link público.',
   },
-  {
-    icone: ChartColumn,
-    titulo: 'Painel do mês',
-    texto: 'Total a pagar, o que já foi pago, as contas em atraso e quanto cada categoria pesa no mês.',
-  },
-];
-
-const PASSOS = [
-  { titulo: 'Crie sua conta', texto: 'Cadastro rápido, só com nome, e-mail e senha.' },
-  { titulo: 'Cadastre a empresa', texto: 'Informe o CNPJ e você passa a ser o proprietário.' },
-  { titulo: 'Lance as obrigações', texto: 'Anexe boletos e guias, e deixe os alertas trabalharem por você.' },
 ];
 
 const PERFIS = [
@@ -77,6 +77,13 @@ const PERFIS = [
     nome: 'Contador',
     texto: 'Consulta obrigações, documentos e histórico, e exporta relatórios em PDF.',
   },
+];
+
+// Pessoas fictícias da prévia da tela de equipe
+const MEMBROS_EXEMPLO = [
+  { nome: 'Ana', email: 'ana.souza@exemplo.com', perfil: 'Proprietário', voce: true },
+  { nome: 'João', email: 'joao.silva@exemplo.com', perfil: 'Financeiro' },
+  { nome: 'Mariana', email: 'mariana.ferreira@exemplo.com', perfil: 'Contador' },
 ];
 
 // Equipe do projeto. Campos vazios (null) são omitidos: sem foto, aparecem as iniciais;
@@ -102,12 +109,42 @@ const DESENVOLVEDORES = [
   },
 ];
 
+// Revela os elementos uma única vez, quando o contêiner entra na tela. Sem suporte a
+// IntersectionObserver ou com movimento reduzido, o conteúdo já nasce visível
+function useRevelarAoEntrar() {
+  const [animar] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      'IntersectionObserver' in window &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+  const [revelado, setRevelado] = useState(!animar);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (revelado || !ref.current) return undefined;
+    const observador = new IntersectionObserver(
+      ([entrada]) => {
+        if (entrada.isIntersecting) {
+          setRevelado(true);
+          observador.disconnect();
+        }
+      },
+      { threshold: 0.15, rootMargin: '0px 0px -8% 0px' }
+    );
+    observador.observe(ref.current);
+    return () => observador.disconnect();
+  }, [revelado]);
+
+  return { ref, animar, revelado };
+}
+
 function CartaoDesenvolvedor({ nome, foto, github, linkedin }) {
   const [semFoto, setSemFoto] = useState(!foto);
   const usuarioGithub = github?.split('/').filter(Boolean).pop();
 
   return (
-    <article className="cartao landing__dev">
+    <li className="landing__dev">
       {semFoto ? (
         <span className="landing__dev-foto landing__dev-foto--iniciais" aria-hidden>
           {iniciais(nome)}
@@ -115,88 +152,32 @@ function CartaoDesenvolvedor({ nome, foto, github, linkedin }) {
       ) : (
         <img className="landing__dev-foto" src={foto} alt={`Foto de ${nome}`} loading="lazy" onError={() => setSemFoto(true)} />
       )}
-      <h3>{nome}</h3>
-      {usuarioGithub && <p className="texto-fraco">@{usuarioGithub}</p>}
+      <div className="landing__dev-dados">
+        <h3>{nome}</h3>
+        <p>{usuarioGithub ? `@${usuarioGithub}` : ''}</p>
+      </div>
       {(github || linkedin) && (
         <div className="landing__dev-links">
           {github && (
             <a href={github} target="_blank" rel="noreferrer" aria-label={`GitHub de ${nome}`} title="GitHub">
-              <IconeGithub />
+              <IconeGithub size={16} />
             </a>
           )}
           {linkedin && (
             <a href={linkedin} target="_blank" rel="noreferrer" aria-label={`LinkedIn de ${nome}`} title="LinkedIn">
-              <IconeLinkedin />
+              <IconeLinkedin size={16} />
             </a>
           )}
         </div>
       )}
-    </article>
-  );
-}
-
-// Prévia ilustrativa do painel, montada com os próprios componentes do sistema
-function PreviaPainel() {
-  const linhas = [
-    { descricao: 'DAS Simples Nacional', data: '20/11', valor: 'R$ 812,45', tom: 'aviso', situacao: 'Pendente' },
-    { descricao: 'Aluguel da loja', data: '10/11', valor: 'R$ 3.200,00', tom: 'sucesso', situacao: 'Paga' },
-    { descricao: 'Conta de luz', data: '05/11', valor: 'R$ 487,90', tom: 'perigo', situacao: 'Vencida' },
-  ];
-  return (
-    <div className="previa" aria-hidden>
-      <div className="previa__barra">
-        <span />
-        <span />
-        <span />
-      </div>
-      <div className="previa__conteudo">
-        <div className="previa__indicadores">
-          <div>
-            <small>A pagar no mês</small>
-            <strong>R$ 13.002,45</strong>
-          </div>
-          <div>
-            <small>Já pago</small>
-            <strong>R$ 3.651,50</strong>
-          </div>
-          <div>
-            <small>Em dia</small>
-            <strong className="previa__verde">92%</strong>
-          </div>
-        </div>
-        <div className="previa__barras">
-          {[
-            ['Folha de pagamento', 82],
-            ['Aluguel e consumo', 46],
-            ['Impostos', 24],
-          ].map(([nome, largura], indice) => (
-            <div key={nome}>
-              <small>{nome}</small>
-              <div className="barra__trilho">
-                <div className="barra__preenchimento" style={{ width: `${largura}%`, background: `var(--grafico-${indice + 1})` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-        <ul className="previa__lista">
-          {linhas.map((linha) => (
-            <li key={linha.descricao}>
-              <span>
-                <strong>{linha.descricao}</strong>
-                <small>vence {linha.data}</small>
-              </span>
-              <Selo tom={linha.tom}>{linha.situacao}</Selo>
-              <strong className="numero">{linha.valor}</strong>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    </li>
   );
 }
 
 // Página inicial para quem ainda não entrou no sistema
 export function Landing() {
+  const recursos = useRevelarAoEntrar();
+
   useEffect(() => {
     document.title = 'TudoEmDia · Obrigações, pagamentos e documentos da sua empresa';
   }, []);
@@ -204,9 +185,15 @@ export function Landing() {
   return (
     <div className="landing">
       <header className="landing__topo">
-        <div className="landing__largura landing__topo-interno">
+        <div className="landing__topo-interno">
           <Marca />
-          <nav className="linha" aria-label="Acesso">
+          <nav className="landing__menu" aria-label="Seções da página">
+            <a href="#demonstracao">Demonstração</a>
+            <a href="#recursos">Recursos</a>
+            <a href="#como-funciona">Como funciona</a>
+            <a href="#quem-faz">Equipe</a>
+          </nav>
+          <nav className="landing__acesso" aria-label="Acesso">
             <Link to="/login" className="botao botao--fantasma">
               Entrar
             </Link>
@@ -219,8 +206,18 @@ export function Landing() {
 
       <main>
         <section className="landing__heroi">
-          <div className="landing__largura landing__heroi-grade">
+          <div className="landing__largura">
             <div className="landing__heroi-texto">
+              {SELOS_HEROI.map(({ icone: Icone, texto, tom }, indice) => (
+                <span
+                  key={texto}
+                  className={`landing__flutuante landing__flutuante--${indice + 1} landing__flutuante--${tom}`}
+                  aria-hidden
+                >
+                  <Icone size={16} />
+                  {texto}
+                </span>
+              ))}
               <span className="landing__sobretitulo">Para pequenas empresas e MEIs</span>
               <h1>
                 Nenhuma conta esquecida.
@@ -232,46 +229,54 @@ export function Landing() {
                 vencimento e divida o trabalho com sua equipe e seu contador.
               </p>
               <div className="linha landing__acoes">
+                <a href="#demonstracao" className="botao botao--fantasma landing__botao-grande landing__botao-demo">
+                  Testar a demonstração
+                  <ArrowDown size={18} aria-hidden />
+                </a>
                 <Link to="/cadastro" className="botao botao--primario landing__botao-grande">
                   Começar agora
                   <ArrowRight size={18} aria-hidden />
                 </Link>
-                <Link to="/login" className="botao botao--secundario landing__botao-grande">
-                  Já tenho conta
-                </Link>
               </div>
-              <ul className="landing__garantias">
-                {['Sem planilhas', 'Alertas por e-mail', 'Relatórios em PDF'].map((item) => (
-                  <li key={item}>
-                    <Check size={16} aria-hidden />
-                    {item}
-                  </li>
-                ))}
-              </ul>
             </div>
-            <PreviaPainel />
-          </div>
-        </section>
 
-        <section className="landing__secao" aria-labelledby="problema">
-          <div className="landing__largura landing__problema">
-            <h2 id="problema">Papel, planilha, e-mail, memória…</h2>
-            <p>
-              Quando as obrigações estão espalhadas, é fácil perder um prazo, pagar multa e juros, ou não saber quem
-              pagou o quê. O TudoEmDia reúne tudo e avisa antes que vire problema.
-            </p>
+            <br/>
+            <br/>
+
+            <section id="demonstracao" aria-labelledby="titulo-demonstracao">
+              <h2 id="titulo-demonstracao" className="visualmente-oculto">
+                Demonstração interativa
+              </h2>
+              <DemonstracaoSistema />
+            </section>
           </div>
         </section>
 
         <section className="landing__secao landing__secao--clara" aria-labelledby="recursos">
           <div className="landing__largura">
             <div className="landing__cabecalho-secao">
-              <h2 id="recursos">Tudo o que a rotina financeira precisa</h2>
-              <p>Do lançamento da conta ao relatório para o contador.</p>
+              <h2 id="recursos">Papel, planilha, e-mail, memória…</h2>
+              <p>Quando as obrigações estão espalhadas, é fácil perder um prazo, pagar multa e juros, ou não saber quem
+              pagou o quê.</p>
+              <br />
+              <p className="p-recursos">O TudoEmDia reúne tudo e avisa antes que vire problema</p>
             </div>
-            <div className="landing__recursos">
-              {RECURSOS.map(({ icone: Icone, titulo, texto }) => (
-                <article key={titulo} className="cartao landing__recurso">
+            <div
+              ref={recursos.ref}
+              className={[
+                'landing__recursos',
+                recursos.animar && 'landing__recursos--animado',
+                recursos.revelado && 'landing__recursos--revelado',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              {RECURSOS.map(({ icone: Icone, titulo, texto, destaque }, indice) => (
+                <article
+                  key={titulo}
+                  className={`cartao landing__recurso${destaque ? ' landing__recurso--largo' : ''}`}
+                  style={{ '--ordem': indice }}
+                >
                   <span className="landing__icone">
                     <Icone size={20} aria-hidden />
                   </span>
@@ -288,19 +293,11 @@ export function Landing() {
             <div className="landing__cabecalho-secao">
               <h2 id="como-funciona">Comece em poucos minutos</h2>
             </div>
-            <ol className="landing__passos">
-              {PASSOS.map((passo, indice) => (
-                <li key={passo.titulo}>
-                  <span className="landing__numero">{indice + 1}</span>
-                  <h3>{passo.titulo}</h3>
-                  <p>{passo.texto}</p>
-                </li>
-              ))}
-            </ol>
+            <PassosIniciais />
           </div>
         </section>
 
-        <section className="landing__secao landing__secao--clara" aria-labelledby="equipe">
+        <section className="landing__secao landing__secao--equipe" aria-labelledby="equipe">
           <div className="landing__largura">
             <div className="landing__cabecalho-secao">
               <h2 id="equipe">Cada pessoa com o acesso certo</h2>
@@ -309,64 +306,95 @@ export function Landing() {
                 alteração.
               </p>
             </div>
-            <div className="landing__perfis">
-              {PERFIS.map(({ icone: Icone, nome, texto }) => (
-                <article key={nome} className="cartao landing__perfil">
-                  <span className="landing__icone">
-                    <Icone size={20} aria-hidden />
+            <div className="landing__acessos">
+              {/* Prévia ilustrativa da tela de equipe */}
+              <div className="cartao landing__equipe-previa" aria-hidden>
+                <div className="landing__equipe-abas">
+                  <span className="landing__equipe-aba landing__equipe-aba--ativa">
+                    <UsersRound size={15} /> Pessoas
                   </span>
-                  <div>
-                    <h3>{nome}</h3>
-                    <p>{texto}</p>
-                  </div>
-                </article>
-              ))}
+                  <span className="landing__equipe-aba">
+                    <Mail size={15} /> Convites
+                  </span>
+                </div>
+                <div className="landing__equipe-cabecalho">
+                  <span>Pessoa</span>
+                  <span>Perfil</span>
+                </div>
+                <ul className="landing__equipe-lista">
+                  {MEMBROS_EXEMPLO.map(({ nome, email, perfil, voce }) => (
+                    <li key={email} className="landing__equipe-linha">
+                      <span className="landing__equipe-avatar">{nome[0]}</span>
+                      <span className="landing__equipe-pessoa">
+                        <strong>
+                          {nome}
+                          {voce && <span> (você)</span>}
+                        </strong>
+                        <small>{email}</small>
+                      </span>
+                      <span className="landing__equipe-perfil">
+                        {perfil}
+                        <ChevronDown size={14} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <ul className="landing__perfis">
+                {PERFIS.map(({ icone: Icone, nome, texto }) => (
+                  <li key={nome} className="landing__perfil">
+                    <div>
+                      <h3>{nome}</h3>
+                      <p>{texto}</p>
+                    </div>
+                    <span className="landing__icone">
+                      <Icone size={20} aria-hidden />
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <ul className="landing__selos">
-              <li>
-                <ShieldCheck size={18} aria-hidden /> Dados isolados por empresa
-              </li>
-              <li>
-                <UsersRound size={18} aria-hidden /> Acesso desativado sem perder o histórico
-              </li>
-              <li>
-                <FileDown size={18} aria-hidden /> Exportação em PDF
-              </li>
-            </ul>
           </div>
         </section>
 
-        <section className="landing__secao">
+        <section className="landing__secao landing__secao--ponte">
           <div className="landing__largura">
-            <div className="landing__chamada">
-              <div>
+            <div
+              className="landing__chamada"
+              style={{ '--chamada-fundo': `url(${fundoChamada})` }}
+            >
+              <div className="landing__chamada-conteudo">
                 <h2>Deixe os prazos com a gente</h2>
                 <p>Crie sua conta e cadastre a primeira obrigação hoje.</p>
+                <Link to="/cadastro" className="botao landing__botao-contorno">
+                  Começar agora
+                  <ArrowRight size={18} aria-hidden />
+                </Link>
               </div>
-              <Link to="/cadastro" className="botao landing__botao-grande landing__botao-claro">
-                Criar minha conta
-                <ArrowRight size={18} aria-hidden />
-              </Link>
             </div>
           </div>
         </section>
 
-        <section className="landing__secao landing__secao--clara" aria-labelledby="quem-faz">
-          <div className="landing__largura">
-            <div className="landing__cabecalho-secao">
+        <section className="landing__secao landing__secao--quem-faz" aria-labelledby="quem-faz">
+          <div className="landing__largura landing__quem-faz">
+            <div className="landing__quem-faz-texto">
               <h2 id="quem-faz">Quem faz o TudoEmDia</h2>
-              <p>O projeto foi idealizado e desenvolvido por esta equipe.</p>
+              <p>
+                O projeto foi idealizado e desenvolvido por esta equipe, do levantamento de requisitos à entrega do
+                sistema.
+              </p>
             </div>
-            <div className="landing__devs">
+            <ul className="landing__devs" aria-label="Integrantes da equipe">
               {DESENVOLVEDORES.map((desenvolvedor) => (
                 <CartaoDesenvolvedor key={desenvolvedor.nome} {...desenvolvedor} />
               ))}
-            </div>
+            </ul>
           </div>
         </section>
       </main>
 
-      <Rodape />
+      <RodapeLanding />
     </div>
   );
 }
