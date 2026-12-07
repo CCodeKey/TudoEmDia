@@ -21,6 +21,8 @@ import ted.com.tudoemdia.security.UsuarioAutenticado;
 public class DispositivoService {
 
 	public static final String COOKIE = "TED_DISPOSITIVO";
+	// Id do dispositivo do login, guardado na sessão: desconectar o dispositivo encerra a sessão (RN100)
+	public static final String ATRIBUTO_SESSAO = "TED_DISPOSITIVO_ID";
 	// Um dispositivo sem login por mais de um mês (30 dias) volta a ser tratado como novo (RN96)
 	public static final Duration VALIDADE = Duration.ofDays(30);
 
@@ -44,12 +46,16 @@ public class DispositivoService {
 		this.clock = clock;
 	}
 
+	// Token a gravar no cookie do navegador e id do registro, a guardar na sessão
+	public record AcessoRegistrado(String token, String idDispositivo) {
+	}
+
 	// Registra o login e devolve o token do navegador, a gravar no cookie.
 	// O token identifica o navegador, não a pessoa: cada conta que entra nele tem o seu próprio registro,
 	// então qualquer número de pessoas pode revezar o mesmo navegador sem avisos repetidos.
 	// O primeiro dispositivo da conta é registrado sem aviso: ainda não há com o que comparar
 	@Transactional
-	public String registrarAcesso(UsuarioAutenticado usuario, String tokenCookie, String userAgent, String ip) {
+	public AcessoRegistrado registrarAcesso(UsuarioAutenticado usuario, String tokenCookie, String userAgent, String ip) {
 		LocalDateTime agora = LocalDateTime.now(clock);
 		String token = null;
 		if (StringUtils.hasText(tokenCookie) && tokenCookie.length() <= TAMANHO_MAXIMO_TOKEN) {
@@ -58,7 +64,7 @@ public class DispositivoService {
 					.findByUsuarioIdAndHashToken(usuario.id(), hashCookie);
 			if (conhecido.isPresent()) {
 				conhecido.get().setUltimoAcesso(agora);
-				return tokenCookie;
+				return new AcessoRegistrado(tokenCookie, conhecido.get().getId());
 			}
 			// Só reaproveita um token emitido pelo sistema; um valor inventado é trocado por um novo
 			if (dispositivoRepository.existsByHashToken(hashCookie)) {
@@ -82,7 +88,8 @@ public class DispositivoService {
 			emailService.enviarEmSegundoPlano(usuario.email(), ASSUNTO, texto(usuario.nome(),
 					dispositivo.getDescricao(), ip, agora, enderecoFrontend.link("/recuperar-senha")), false);
 		}
-		return token;
+		// O id é gerado no persist, no próprio objeto salvo
+		return new AcessoRegistrado(token, dispositivo.getId());
 	}
 
 	static String texto(String nome, String dispositivo, String ip, LocalDateTime quando, String linkRecuperacao) {

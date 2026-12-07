@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ShieldCheck, Trash2 } from 'lucide-react';
+import { LogOut, ShieldCheck, Trash2 } from 'lucide-react';
 import { Botao } from '../components/ui/Botao';
 import { CabecalhoPagina } from '../components/ui/CabecalhoPagina';
 import { CampoSenha } from '../components/ui/Campos';
@@ -21,6 +21,8 @@ export function Conta() {
   const [confirmando, setConfirmando] = useState(false);
   const [senha, setSenha] = useState('');
   const { executar, enviando, erro: erroExclusao, limparErro } = useAcao();
+  const [desconectando, setDesconectando] = useState(null);
+  const { executar: executarDesconexao, enviando: enviandoDesconexao } = useAcao();
 
   if (carregando) return <Carregando />;
   if (erro) return <ErroCarregamento erro={erro} aoTentarNovamente={recarregar} />;
@@ -31,6 +33,15 @@ export function Conta() {
       mostrarErro: false,
     });
     if (resultado.ok) encerrarLocalmente();
+  };
+
+  // A sessão aberta no dispositivo cai na hora (RN100)
+  const desconectar = async () => {
+    const resultado = await executarDesconexao(() => contaService.desconectarDispositivo(desconectando.id), {
+      sucesso: `${desconectando.descricao} foi desconectado.`,
+    });
+    setDesconectando(null);
+    if (resultado.ok) recarregar();
   };
 
   return (
@@ -127,7 +138,8 @@ export function Conta() {
         <div className="cartao__corpo">
           <p className="texto-secundario">
             Enviamos um aviso para o seu e-mail quando alguém entra na sua conta por um navegador que não está nesta
-            lista. O endereço IP não é guardado.
+            lista. O endereço IP não é guardado. Se não reconhecer algum acesso, desconecte o dispositivo e troque a
+            sua senha.
           </p>
         </div>
         <table className="tabela">
@@ -136,21 +148,38 @@ export function Conta() {
               <th>Dispositivo</th>
               <th>Primeiro acesso</th>
               <th>Último acesso</th>
+              <th>
+                <span className="visualmente-oculto">Ações</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {dados.dispositivos.map((dispositivo) => (
-              <tr key={`d-${dispositivo.primeiroAcesso}-${dispositivo.descricao}`}>
+              <tr key={dispositivo.id}>
                 <td className="tabela__principal" data-rotulo="">
-                  {dispositivo.descricao}
+                  {dispositivo.descricao}{' '}
+                  {dispositivo.atual && (
+                    <Selo tom="marca" semPonto>
+                      Este navegador
+                    </Selo>
+                  )}
                 </td>
                 <td data-rotulo="Primeiro acesso">{formatarDataHora(dispositivo.primeiroAcesso)}</td>
                 <td data-rotulo="Último acesso">{formatarDataHora(dispositivo.ultimoAcesso)}</td>
+                <td data-rotulo="">
+                  {!dispositivo.atual && (
+                    <div className="tabela__acoes">
+                      <Botao variante="perigo-suave" pequeno icone={LogOut} onClick={() => setDesconectando(dispositivo)}>
+                        Desconectar
+                      </Botao>
+                    </div>
+                  )}
+                </td>
               </tr>
             ))}
             {!dados.dispositivos.length && (
               <tr>
-                <td colSpan={3} className="texto-secundario" data-rotulo="">
+                <td colSpan={4} className="texto-secundario" data-rotulo="">
                   Nenhum dispositivo registrado ainda.
                 </td>
               </tr>
@@ -175,6 +204,16 @@ export function Conta() {
           </div>
         </div>
       </section>
+
+      <Confirmacao
+        aberto={Boolean(desconectando)}
+        aoFechar={() => setDesconectando(null)}
+        aoConfirmar={desconectar}
+        titulo="Desconectar este dispositivo?"
+        mensagem={`A sessão aberta em ${desconectando?.descricao} será encerrada na hora. Se não foi você que entrou por ele, troque a sua senha: quem a conhece consegue entrar de novo, e você recebe um novo aviso por e-mail.`}
+        textoConfirmar="Desconectar"
+        enviando={enviandoDesconexao}
+      />
 
       <Confirmacao
         aberto={confirmando}

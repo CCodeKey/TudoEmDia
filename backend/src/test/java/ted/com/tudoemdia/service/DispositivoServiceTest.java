@@ -41,7 +41,7 @@ class DispositivoServiceTest {
 	void primeiroDispositivoDaContaERegistradoSemAviso() {
 		when(usuarioRepository.getReferenceById("u1")).thenReturn(new Usuario());
 
-		String token = dispositivoService.registrarAcesso(ana, null, CHROME_WINDOWS, "200.1.2.3");
+		String token = dispositivoService.registrarAcesso(ana, null, CHROME_WINDOWS, "200.1.2.3").token();
 
 		assertThat(token).hasSize(43);
 		ArgumentCaptor<DispositivoConhecido> salvo = ArgumentCaptor.forClass(DispositivoConhecido.class);
@@ -56,7 +56,7 @@ class DispositivoServiceTest {
 		when(dispositivoRepository.existsByUsuarioId("u1")).thenReturn(true);
 		when(usuarioRepository.getReferenceById("u1")).thenReturn(new Usuario());
 
-		String token = dispositivoService.registrarAcesso(ana, "token-inventado", CHROME_WINDOWS, "200.1.2.3");
+		String token = dispositivoService.registrarAcesso(ana, "token-inventado", CHROME_WINDOWS, "200.1.2.3").token();
 
 		// Valor que o sistema nunca emitiu não é reaproveitado
 		assertThat(token).isNotEqualTo("token-inventado").hasSize(43);
@@ -74,7 +74,7 @@ class DispositivoServiceTest {
 		when(dispositivoRepository.existsByHashToken(TokenSeguro.hash("token-do-navegador"))).thenReturn(true);
 		when(usuarioRepository.getReferenceById("u1")).thenReturn(new Usuario());
 
-		String token = dispositivoService.registrarAcesso(ana, "token-do-navegador", CHROME_WINDOWS, "200.1.2.3");
+		String token = dispositivoService.registrarAcesso(ana, "token-do-navegador", CHROME_WINDOWS, "200.1.2.3").token();
 
 		assertThat(token).isEqualTo("token-do-navegador");
 		ArgumentCaptor<DispositivoConhecido> salvo = ArgumentCaptor.forClass(DispositivoConhecido.class);
@@ -90,7 +90,7 @@ class DispositivoServiceTest {
 		when(dispositivoRepository.findByUsuarioIdAndHashToken("u1", TokenSeguro.hash("token-valido")))
 				.thenReturn(Optional.of(conhecido));
 
-		String token = dispositivoService.registrarAcesso(ana, "token-valido", CHROME_WINDOWS, "200.1.2.3");
+		String token = dispositivoService.registrarAcesso(ana, "token-valido", CHROME_WINDOWS, "200.1.2.3").token();
 
 		assertThat(token).isEqualTo("token-valido");
 		assertThat(conhecido.getUltimoAcesso()).isEqualTo(LocalDateTime.now(clock));

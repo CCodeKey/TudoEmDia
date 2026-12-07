@@ -17,16 +17,20 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import ted.com.tudoemdia.repository.DispositivoConhecidoRepository;
+import ted.com.tudoemdia.security.SessaoDispositivoFilter;
 
 @Configuration
 public class SegurancaConfig {
 
 	@Bean
 	public SecurityFilterChain filtroSeguranca(HttpSecurity http, SecurityContextRepository contextoRepository,
+			DispositivoConhecidoRepository dispositivoRepository,
 			@Value("${app.seguranca.exigir-https}") boolean exigirHttps,
 			@Value("${app.seguranca.csrf-habilitado}") boolean csrfHabilitado) throws Exception {
 		if (exigirHttps) {
@@ -44,6 +48,8 @@ public class SegurancaConfig {
 				.cors(cors -> {
 				})
 				.securityContext(contexto -> contexto.securityContextRepository(contextoRepository))
+				// Sessão de um dispositivo desconectado pelo titular deixa de valer (RN100)
+				.addFilterAfter(new SessaoDispositivoFilter(dispositivoRepository), SecurityContextHolderFilter.class)
 				.authorizeHttpRequests(rotas -> rotas
 						.requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/convites/*").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login",

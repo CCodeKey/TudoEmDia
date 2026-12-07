@@ -55,8 +55,9 @@ public class TitularDadosService {
 		this.controleAcesso = controleAcesso;
 	}
 
+	// idDispositivoAtual: dispositivo da sessão em uso, ou null se o login não o registrou
 	@Transactional(readOnly = true)
-	public DadosTitularResponse consultar() {
+	public DadosTitularResponse consultar(String idDispositivoAtual) {
 		Usuario usuario = usuarioLogado();
 		List<DadosTitularResponse.Vinculo> vinculos = usuarioEmpresaRepository.findByUsuarioId(usuario.getId()).stream()
 				.map(vinculo -> new DadosTitularResponse.Vinculo(vinculo.getEmpresa().getNome(), vinculo.getPerfil(),
@@ -69,12 +70,25 @@ public class TitularDadosService {
 				.toList();
 		List<DadosTitularResponse.Dispositivo> dispositivos = dispositivoRepository
 				.findByUsuarioIdOrderByUltimoAcessoDesc(usuario.getId()).stream()
-				.map(dispositivo -> new DadosTitularResponse.Dispositivo(dispositivo.getDescricao(),
-						dispositivo.getDataCriacao(), dispositivo.getUltimoAcesso()))
+				.map(dispositivo -> new DadosTitularResponse.Dispositivo(dispositivo.getId(),
+						dispositivo.getDescricao(), dispositivo.getDataCriacao(), dispositivo.getUltimoAcesso(),
+						dispositivo.getId().equals(idDispositivoAtual)))
 				.toList();
 		return new DadosTitularResponse(usuario.getId(), usuario.getNome(), usuario.getEmail(),
 				usuario.getDataCriacao(), usuario.getDataAceiteTermos(), vinculos, convites,
 				pagamentoRepository.countByUsuarioId(usuario.getId()), dispositivos);
+	}
+
+	// Remove o dispositivo da conta; a sessão aberta nele cai na próxima requisição (RN100)
+	@Transactional
+	public void desconectarDispositivo(String idDispositivo, String idDispositivoAtual) {
+		if (idDispositivo.equals(idDispositivoAtual)) {
+			throw new RegraNegocioException(
+					"Este é o navegador que você está usando agora. Para sair dele, use a opção Sair.");
+		}
+		if (dispositivoRepository.excluirDaConta(idDispositivo, controleAcesso.usuarioAtual().id()) == 0) {
+			throw new RecursoNaoEncontradoException("Dispositivo não encontrado.");
+		}
 	}
 
 	// Anonimiza em vez de apagar: o histórico de pagamentos e edições é preservado (RN21, RN73),

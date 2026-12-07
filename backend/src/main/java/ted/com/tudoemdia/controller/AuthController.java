@@ -107,10 +107,12 @@ public class AuthController {
 				: Arrays.stream(request.getCookies()).filter(c -> c.getName().equals(DispositivoService.COOKIE))
 						.map(Cookie::getValue).findFirst().orElse(null);
 		try {
-			String token = dispositivoService.registrarAcesso(usuario, tokenAtual,
+			DispositivoService.AcessoRegistrado acesso = dispositivoService.registrarAcesso(usuario, tokenAtual,
 					request.getHeader(HttpHeaders.USER_AGENT), request.getRemoteAddr());
+			// Liga a sessão ao dispositivo, para poder encerrá-la pela tela "Minha conta" (RN100)
+			request.getSession().setAttribute(DispositivoService.ATRIBUTO_SESSAO, acesso.idDispositivo());
 			// Renovado a cada login: o prazo conta a partir do último acesso (RN96)
-			ResponseCookie cookie = ResponseCookie.from(DispositivoService.COOKIE, token)
+			ResponseCookie cookie = ResponseCookie.from(DispositivoService.COOKIE, acesso.token())
 					.httpOnly(true)
 					.secure(cookieSeguro)
 					.sameSite("Lax")

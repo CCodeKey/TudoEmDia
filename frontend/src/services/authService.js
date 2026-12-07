@@ -15,4 +15,5 @@ export const authService = {
 export const contaService = {
   meusDados: () => api.get('/conta/dados'),
   excluir: (senha) => api.post('/conta/exclusao', { senha }),
+  desconectarDispositivo: (id) => api.delete(`/conta/dispositivos/${id}`),
 };

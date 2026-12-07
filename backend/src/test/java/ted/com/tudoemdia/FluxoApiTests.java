@@ -400,6 +400,44 @@ class FluxoApiTests {
 		assertThat(computadorDaRecepcao.get("/api/conta/dados").corpo().get("dispositivos").size()).isEqualTo(2);
 	}
 
+	// RN100: desconectar um dispositivo encerra a sessão aberta nele, e só nele
+	@Test
+	void titularDesconectaUmDispositivoQueNaoReconhece() throws Exception {
+		Cliente notebook = novoUsuario("Nina", "nina@teste.com");
+		Cliente intruso = new Cliente();
+		intruso.get("/api/auth/csrf");
+		assertThat(intruso.enviar("POST", "/api/auth/login", "{\"email\":\"nina@teste.com\",\"senha\":\"Senha123\"}")
+				.status()).isEqualTo(200);
+		assertThat(intruso.get("/api/auth/me").status()).isEqualTo(200);
+
+		JsonNode dispositivos = notebook.get("/api/conta/dados").corpo().get("dispositivos");
+		assertThat(dispositivos.size()).isEqualTo(2);
+		String atual = null;
+		String outro = null;
+		for (JsonNode dispositivo : dispositivos) {
+			if (dispositivo.get("atual").asBoolean()) {
+				atual = dispositivo.get("id").asString();
+			} else {
+				outro = dispositivo.get("id").asString();
+			}
+		}
+		assertThat(atual).isNotNull();
+		assertThat(outro).isNotNull();
+
+		// O navegador em uso sai pelo "Sair", não pela lista
+		assertThat(notebook.enviar("DELETE", "/api/conta/dispositivos/" + atual, null).status()).isEqualTo(422);
+		// Outra conta não desconecta dispositivos da Nina
+		Cliente vizinho = novoUsuario("Otto", "otto@teste.com");
+		assertThat(vizinho.enviar("DELETE", "/api/conta/dispositivos/" + outro, null).status()).isEqualTo(404);
+		assertThat(intruso.get("/api/auth/me").status()).isEqualTo(200);
+
+		assertThat(notebook.enviar("DELETE", "/api/conta/dispositivos/" + outro, null).status()).isEqualTo(204);
+		assertThat(intruso.get("/api/auth/me").status()).isEqualTo(401);
+		assertThat(intruso.get("/api/conta/dados").status()).isEqualTo(401);
+		assertThat(notebook.get("/api/auth/me").status()).isEqualTo(200);
+		assertThat(notebook.get("/api/conta/dados").corpo().get("dispositivos").size()).isEqualTo(1);
+	}
+
 	// RN97 a RN99
 	@Test
 	void recuperaASenhaPorLinkDeUsoUnico() throws Exception {

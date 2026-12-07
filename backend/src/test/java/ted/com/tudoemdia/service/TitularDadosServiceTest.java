@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import ted.com.tudoemdia.dto.auth.ExclusaoContaRequest;
 import ted.com.tudoemdia.exception.AcessoNegadoException;
+import ted.com.tudoemdia.exception.RecursoNaoEncontradoException;
 import ted.com.tudoemdia.exception.RegraNegocioException;
 import ted.com.tudoemdia.model.Convite;
 import ted.com.tudoemdia.model.Empresa;
@@ -100,5 +101,30 @@ class TitularDadosServiceTest {
 		assertThatThrownBy(() -> titularDadosService.excluirConta(new ExclusaoContaRequest("Senha123")))
 				.isInstanceOf(RegraNegocioException.class);
 		assertThat(vinculo.isAtivo()).isTrue();
+	}
+
+	// RN100
+	@Test
+	void desconectaDispositivoDaPropriaConta() {
+		when(dispositivoRepository.excluirDaConta("d2", "u1")).thenReturn(1);
+
+		titularDadosService.desconectarDispositivo("d2", "d1");
+
+		verify(dispositivoRepository).excluirDaConta("d2", "u1");
+	}
+
+	@Test
+	void naoDesconectaDispositivoDeOutraConta() {
+		when(dispositivoRepository.excluirDaConta("d-alheio", "u1")).thenReturn(0);
+
+		assertThatThrownBy(() -> titularDadosService.desconectarDispositivo("d-alheio", "d1"))
+				.isInstanceOf(RecursoNaoEncontradoException.class);
+	}
+
+	@Test
+	void naoDesconectaONavegadorEmUso() {
+		assertThatThrownBy(() -> titularDadosService.desconectarDispositivo("d1", "d1"))
+				.isInstanceOf(RegraNegocioException.class);
+		verify(dispositivoRepository, never()).excluirDaConta(any(), any());
 	}
 }

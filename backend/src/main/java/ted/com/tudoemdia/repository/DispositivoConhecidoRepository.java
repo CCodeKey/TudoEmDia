@@ -24,6 +24,11 @@ public interface DispositivoConhecidoRepository extends JpaRepository<Dispositiv
 	@Query("delete from DispositivoConhecido d where d.usuario.id = :usuarioId")
 	int excluirDoUsuario(@Param("usuarioId") String usuarioId);
 
+	// Desconexão pelo titular: só apaga se o dispositivo for da conta (RN100)
+	@Modifying
+	@Query("delete from DispositivoConhecido d where d.id = :id and d.usuario.id = :usuarioId")
+	int excluirDaConta(@Param("id") String id, @Param("usuarioId") String usuarioId);
+
 	// Dispositivo sem uso há muito tempo deixa de ser conhecido (RN96)
 	@Modifying
 	@Query("delete from DispositivoConhecido d where d.ultimoAcesso < :limite")
