@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
   ArrowDown,
@@ -109,6 +109,36 @@ const DESENVOLVEDORES = [
   },
 ];
 
+// Revela os elementos uma única vez, quando o contêiner entra na tela. Sem suporte a
+// IntersectionObserver ou com movimento reduzido, o conteúdo já nasce visível
+function useRevelarAoEntrar() {
+  const [animar] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      'IntersectionObserver' in window &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+  const [revelado, setRevelado] = useState(!animar);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (revelado || !ref.current) return undefined;
+    const observador = new IntersectionObserver(
+      ([entrada]) => {
+        if (entrada.isIntersecting) {
+          setRevelado(true);
+          observador.disconnect();
+        }
+      },
+      { threshold: 0.15, rootMargin: '0px 0px -8% 0px' }
+    );
+    observador.observe(ref.current);
+    return () => observador.disconnect();
+  }, [revelado]);
+
+  return { ref, animar, revelado };
+}
+
 function CartaoDesenvolvedor({ nome, foto, github, linkedin }) {
   const [semFoto, setSemFoto] = useState(!foto);
   const usuarioGithub = github?.split('/').filter(Boolean).pop();
@@ -146,6 +176,8 @@ function CartaoDesenvolvedor({ nome, foto, github, linkedin }) {
 
 // Página inicial para quem ainda não entrou no sistema
 export function Landing() {
+  const recursos = useRevelarAoEntrar();
+
   useEffect(() => {
     document.title = 'TudoEmDia · Obrigações, pagamentos e documentos da sua empresa';
   }, []);
@@ -229,11 +261,21 @@ export function Landing() {
               <br />
               <p className="p-recursos">O TudoEmDia reúne tudo e avisa antes que vire problema</p>
             </div>
-            <div className="landing__recursos">
-              {RECURSOS.map(({ icone: Icone, titulo, texto, destaque }) => (
+            <div
+              ref={recursos.ref}
+              className={[
+                'landing__recursos',
+                recursos.animar && 'landing__recursos--animado',
+                recursos.revelado && 'landing__recursos--revelado',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              {RECURSOS.map(({ icone: Icone, titulo, texto, destaque }, indice) => (
                 <article
                   key={titulo}
                   className={`cartao landing__recurso${destaque ? ' landing__recurso--largo' : ''}`}
+                  style={{ '--ordem': indice }}
                 >
                   <span className="landing__icone">
                     <Icone size={20} aria-hidden />

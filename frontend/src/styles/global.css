@@ -2460,6 +2460,30 @@ button.demo__indicador:hover {
   padding: 24px;
 }
 
+/* Revelação progressiva dos cards ao entrar na seção. As classes só são aplicadas
+   via JS quando há suporte e o usuário não pediu movimento reduzido */
+.landing__recursos--animado .landing__recurso {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--ordem, 0) * 90ms);
+}
+
+.landing__recursos--animado.landing__recursos--revelado .landing__recurso {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing__recursos--animado .landing__recurso {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
 .landing__recurso p,
 .landing__perfil p {
   color: var(--cor-texto-2);
