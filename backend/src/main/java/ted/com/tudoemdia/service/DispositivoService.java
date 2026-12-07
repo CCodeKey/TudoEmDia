@@ -21,8 +21,8 @@ import ted.com.tudoemdia.security.UsuarioAutenticado;
 public class DispositivoService {
 
 	public static final String COOKIE = "TED_DISPOSITIVO";
-	// Um dispositivo sem login por mais de um ano volta a ser tratado como novo (RN96)
-	public static final Duration VALIDADE = Duration.ofDays(365);
+	// Um dispositivo sem login por mais de um mês (30 dias) volta a ser tratado como novo (RN96)
+	public static final Duration VALIDADE = Duration.ofDays(30);
 
 	static final String ASSUNTO = "Novo acesso à sua conta no TudoEmDia";
 	private static final int TAMANHO_MAXIMO_TOKEN = 64;

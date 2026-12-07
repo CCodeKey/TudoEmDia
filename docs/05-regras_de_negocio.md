@@ -13,7 +13,7 @@
 |  | RN07 | A sessão expira após 30 minutos sem atividade. |
 |  | RN08 | A mensagem de erro não informa se o problema está no e-mail ou na senha. |
 |  | RN95 | Um login em um navegador que a conta ainda não conhece gera um aviso por e-mail ao usuário, com data, hora, navegador, sistema e IP. O primeiro dispositivo da conta é registrado sem aviso. Cada navegador é registrado uma única vez por conta: várias pessoas podem usar o mesmo navegador, e cada uma recebe no máximo um aviso sobre ele. |
-|  | RN96 | Um dispositivo sem login por mais de um ano deixa de ser conhecido. A exclusão da conta remove todos os dispositivos registrados. |
+|  | RN96 | Um dispositivo sem login por mais de 30 dias deixa de ser conhecido. A exclusão da conta remove todos os dispositivos registrados. |
 |  | RN97 | Quem esqueceu a senha pede um link de redefinição informando o e-mail. A resposta é a mesma exista ou não uma conta com esse e-mail, e um novo link só é enviado depois de 1 minuto do anterior. |
 |  | RN98 | O link de redefinição vale por 30 minutos e só pode ser usado uma vez. Pedir um novo link invalida o anterior, e a exclusão da conta invalida os links pendentes. |
 |  | RN99 | A nova senha segue a RN03. Ao redefinir, o bloqueio por tentativas erradas (RN06) é liberado e o usuário recebe um e-mail avisando da troca. |
