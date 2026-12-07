@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import {
+  ArrowDown,
   ArrowRight,
   BellRing,
   Calculator,
   CalendarCheck,
   ChartColumn,
-  Check,
+  CircleCheck,
+  Clock,
   FileDown,
   FileLock2,
   Repeat,
@@ -15,11 +17,24 @@ import {
   UsersRound,
   Wallet,
 } from 'lucide-react';
+import { DemonstracaoSistema } from '../components/demonstracao/DemonstracaoSistema';
 import { IconeGithub, IconeLinkedin } from '../components/IconesMarcas';
 import { Marca } from '../components/Marca';
 import { Rodape } from '../components/Rodape';
-import { Selo } from '../components/ui/Selo';
 import { iniciais } from '../utils/formato';
+
+// Selos decorativos ao redor do título
+const SELOS_HEROI = [
+  { icone: Clock, texto: 'Vence em 3 dias', tom: 'aviso' },
+  { icone: CircleCheck, texto: 'Aluguel pago!', tom: 'sucesso' },
+  { icone: BellRing, texto: 'Alerta enviado', tom: 'info' },
+];
+
+const BENEFICIOS = [
+  { icone: CalendarCheck, titulo: 'Contas sob controle', texto: 'Boletos e impostos em um só lugar, sem planilhas.' },
+  { icone: BellRing, titulo: 'Alertas por e-mail', texto: 'Aviso antes do prazo e no dia do vencimento.' },
+  { icone: FileDown, titulo: 'Relatórios em PDF', texto: 'Tudo pronto para enviar ao contador.' },
+];
 
 // Funcionalidades do MVP (docs/01-escopo.md)
 const RECURSOS = [
@@ -135,66 +150,6 @@ function CartaoDesenvolvedor({ nome, foto, github, linkedin }) {
   );
 }
 
-// Prévia ilustrativa do painel, montada com os próprios componentes do sistema
-function PreviaPainel() {
-  const linhas = [
-    { descricao: 'DAS Simples Nacional', data: '20/11', valor: 'R$ 812,45', tom: 'aviso', situacao: 'Pendente' },
-    { descricao: 'Aluguel da loja', data: '10/11', valor: 'R$ 3.200,00', tom: 'sucesso', situacao: 'Paga' },
-    { descricao: 'Conta de luz', data: '05/11', valor: 'R$ 487,90', tom: 'perigo', situacao: 'Vencida' },
-  ];
-  return (
-    <div className="previa" aria-hidden>
-      <div className="previa__barra">
-        <span />
-        <span />
-        <span />
-      </div>
-      <div className="previa__conteudo">
-        <div className="previa__indicadores">
-          <div>
-            <small>A pagar no mês</small>
-            <strong>R$ 13.002,45</strong>
-          </div>
-          <div>
-            <small>Já pago</small>
-            <strong>R$ 3.651,50</strong>
-          </div>
-          <div>
-            <small>Em dia</small>
-            <strong className="previa__verde">92%</strong>
-          </div>
-        </div>
-        <div className="previa__barras">
-          {[
-            ['Folha de pagamento', 82],
-            ['Aluguel e consumo', 46],
-            ['Impostos', 24],
-          ].map(([nome, largura], indice) => (
-            <div key={nome}>
-              <small>{nome}</small>
-              <div className="barra__trilho">
-                <div className="barra__preenchimento" style={{ width: `${largura}%`, background: `var(--grafico-${indice + 1})` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-        <ul className="previa__lista">
-          {linhas.map((linha) => (
-            <li key={linha.descricao}>
-              <span>
-                <strong>{linha.descricao}</strong>
-                <small>vence {linha.data}</small>
-              </span>
-              <Selo tom={linha.tom}>{linha.situacao}</Selo>
-              <strong className="numero">{linha.valor}</strong>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
 // Página inicial para quem ainda não entrou no sistema
 export function Landing() {
   useEffect(() => {
@@ -204,9 +159,15 @@ export function Landing() {
   return (
     <div className="landing">
       <header className="landing__topo">
-        <div className="landing__largura landing__topo-interno">
+        <div className="landing__topo-interno">
           <Marca />
-          <nav className="linha" aria-label="Acesso">
+          <nav className="landing__menu" aria-label="Seções da página">
+            <a href="#demonstracao">Demonstração</a>
+            <a href="#recursos">Recursos</a>
+            <a href="#como-funciona">Como funciona</a>
+            <a href="#equipe">Equipe</a>
+          </nav>
+          <nav className="landing__acesso" aria-label="Acesso">
             <Link to="/login" className="botao botao--fantasma">
               Entrar
             </Link>
@@ -219,8 +180,18 @@ export function Landing() {
 
       <main>
         <section className="landing__heroi">
-          <div className="landing__largura landing__heroi-grade">
+          <div className="landing__largura">
             <div className="landing__heroi-texto">
+              {SELOS_HEROI.map(({ icone: Icone, texto, tom }, indice) => (
+                <span
+                  key={texto}
+                  className={`landing__flutuante landing__flutuante--${indice + 1} landing__flutuante--${tom}`}
+                  aria-hidden
+                >
+                  <Icone size={16} />
+                  {texto}
+                </span>
+              ))}
               <span className="landing__sobretitulo">Para pequenas empresas e MEIs</span>
               <h1>
                 Nenhuma conta esquecida.
@@ -232,24 +203,37 @@ export function Landing() {
                 vencimento e divida o trabalho com sua equipe e seu contador.
               </p>
               <div className="linha landing__acoes">
+                <a href="#demonstracao" className="botao botao--fantasma landing__botao-grande landing__botao-demo">
+                  Testar a demonstração
+                  <ArrowDown size={18} aria-hidden />
+                </a>
                 <Link to="/cadastro" className="botao botao--primario landing__botao-grande">
                   Começar agora
                   <ArrowRight size={18} aria-hidden />
                 </Link>
-                <Link to="/login" className="botao botao--secundario landing__botao-grande">
-                  Já tenho conta
-                </Link>
               </div>
-              <ul className="landing__garantias">
-                {['Sem planilhas', 'Alertas por e-mail', 'Relatórios em PDF'].map((item) => (
-                  <li key={item}>
-                    <Check size={16} aria-hidden />
-                    {item}
-                  </li>
-                ))}
-              </ul>
             </div>
-            <PreviaPainel />
+
+            <ul className="landing__beneficios">
+              {BENEFICIOS.map(({ icone: Icone, titulo, texto }) => (
+                <li key={titulo}>
+                  <span className="landing__icone">
+                    <Icone size={20} aria-hidden />
+                  </span>
+                  <span>
+                    <strong>{titulo}</strong>
+                    {texto}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <section id="demonstracao" aria-labelledby="titulo-demonstracao">
+              <h2 id="titulo-demonstracao" className="visualmente-oculto">
+                Demonstração interativa
+              </h2>
+              <DemonstracaoSistema />
+            </section>
           </div>
         </section>
 
