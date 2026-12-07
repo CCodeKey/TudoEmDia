@@ -19,6 +19,7 @@ import ted.com.tudoemdia.model.enuns.StatusConvite;
 import ted.com.tudoemdia.repository.ConviteRepository;
 import ted.com.tudoemdia.repository.DispositivoConhecidoRepository;
 import ted.com.tudoemdia.repository.PagamentoRepository;
+import ted.com.tudoemdia.repository.RecuperacaoSenhaRepository;
 import ted.com.tudoemdia.repository.UsuarioEmpresaRepository;
 import ted.com.tudoemdia.repository.UsuarioRepository;
 import ted.com.tudoemdia.security.ControleAcesso;
@@ -35,18 +36,21 @@ public class TitularDadosService {
 	private final ConviteRepository conviteRepository;
 	private final PagamentoRepository pagamentoRepository;
 	private final DispositivoConhecidoRepository dispositivoRepository;
+	private final RecuperacaoSenhaRepository recuperacaoSenhaRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final ControleAcesso controleAcesso;
 
 	public TitularDadosService(UsuarioRepository usuarioRepository, UsuarioEmpresaRepository usuarioEmpresaRepository,
 			ConviteRepository conviteRepository, PagamentoRepository pagamentoRepository,
-			DispositivoConhecidoRepository dispositivoRepository, PasswordEncoder passwordEncoder,
+			DispositivoConhecidoRepository dispositivoRepository,
+			RecuperacaoSenhaRepository recuperacaoSenhaRepository, PasswordEncoder passwordEncoder,
 			ControleAcesso controleAcesso) {
 		this.usuarioRepository = usuarioRepository;
 		this.usuarioEmpresaRepository = usuarioEmpresaRepository;
 		this.conviteRepository = conviteRepository;
 		this.pagamentoRepository = pagamentoRepository;
 		this.dispositivoRepository = dispositivoRepository;
+		this.recuperacaoSenhaRepository = recuperacaoSenhaRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.controleAcesso = controleAcesso;
 	}
@@ -114,6 +118,8 @@ public class TitularDadosService {
 		usuario.setTentativasLoginFalhas(0);
 		usuario.setBloqueadoAte(null);
 		dispositivoRepository.excluirDoUsuario(usuario.getId());
+		// Um link de redefinição pendente não pode reabrir a conta removida
+		recuperacaoSenhaRepository.excluirDoUsuario(usuario.getId());
 	}
 
 	private Usuario usuarioLogado() {

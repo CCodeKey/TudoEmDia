@@ -25,6 +25,7 @@ import ted.com.tudoemdia.model.enuns.StatusConvite;
 import ted.com.tudoemdia.repository.ConviteRepository;
 import ted.com.tudoemdia.repository.DispositivoConhecidoRepository;
 import ted.com.tudoemdia.repository.PagamentoRepository;
+import ted.com.tudoemdia.repository.RecuperacaoSenhaRepository;
 import ted.com.tudoemdia.repository.UsuarioEmpresaRepository;
 import ted.com.tudoemdia.repository.UsuarioRepository;
 import ted.com.tudoemdia.security.ControleAcesso;
@@ -38,9 +39,10 @@ class TitularDadosServiceTest {
 	private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
 	private final ControleAcesso controleAcesso = mock(ControleAcesso.class);
 	private final DispositivoConhecidoRepository dispositivoRepository = mock(DispositivoConhecidoRepository.class);
+	private final RecuperacaoSenhaRepository recuperacaoSenhaRepository = mock(RecuperacaoSenhaRepository.class);
 	private final TitularDadosService titularDadosService = new TitularDadosService(usuarioRepository,
 			usuarioEmpresaRepository, conviteRepository, mock(PagamentoRepository.class), dispositivoRepository,
-			passwordEncoder, controleAcesso);
+			recuperacaoSenhaRepository, passwordEncoder, controleAcesso);
 	private final Usuario usuario = new Usuario();
 	private final UsuarioEmpresa vinculo = new UsuarioEmpresa();
 
@@ -79,6 +81,7 @@ class TitularDadosServiceTest {
 		assertThat(recebido.getEmailConvidado()).isEqualTo("removido-u1@tudoemdia.invalid");
 		assertThat(recebido.getStatus()).isEqualTo(StatusConvite.CANCELADO);
 		verify(dispositivoRepository).excluirDoUsuario("u1");
+		verify(recuperacaoSenhaRepository).excluirDoUsuario("u1");
 	}
 
 	@Test

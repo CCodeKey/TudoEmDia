@@ -46,7 +46,8 @@ public class SegurancaConfig {
 				.securityContext(contexto -> contexto.securityContextRepository(contextoRepository))
 				.authorizeHttpRequests(rotas -> rotas
 						.requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/convites/*").permitAll()
-						.requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login",
+								"/api/auth/recuperacao-senha", "/api/auth/recuperacao-senha/*").permitAll()
 						.requestMatchers("/error", "/actuator/health", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
 						// Toda rota com dados da empresa exige login (RNF01)
 						.anyRequest().authenticated())

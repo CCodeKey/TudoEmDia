@@ -26,11 +26,15 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import ted.com.tudoemdia.dto.auth.CadastroRequest;
 import ted.com.tudoemdia.dto.auth.LoginRequest;
+import ted.com.tudoemdia.dto.auth.RecuperacaoSenhaRequest;
+import ted.com.tudoemdia.dto.auth.RedefinicaoSenhaRequest;
+import ted.com.tudoemdia.dto.auth.TokenRecuperacaoRequest;
 import ted.com.tudoemdia.dto.auth.UsuarioResponse;
 import ted.com.tudoemdia.security.ControleAcesso;
 import ted.com.tudoemdia.security.UsuarioAutenticado;
 import ted.com.tudoemdia.service.AuthService;
 import ted.com.tudoemdia.service.DispositivoService;
+import ted.com.tudoemdia.service.RecuperacaoSenhaService;
 import ted.com.tudoemdia.service.UsuarioService;
 
 // RF01 e RF02; o logout é tratado pelo Spring Security em POST /api/auth/logout
@@ -43,17 +47,20 @@ public class AuthController {
 	private final UsuarioService usuarioService;
 	private final AuthService authService;
 	private final DispositivoService dispositivoService;
+	private final RecuperacaoSenhaService recuperacaoSenhaService;
 	private final ControleAcesso controleAcesso;
 	private final SecurityContextRepository securityContextRepository;
 	private final boolean cookieSeguro;
 
 	public AuthController(UsuarioService usuarioService, AuthService authService,
-			DispositivoService dispositivoService, ControleAcesso controleAcesso,
+			DispositivoService dispositivoService, RecuperacaoSenhaService recuperacaoSenhaService,
+			ControleAcesso controleAcesso,
 			SecurityContextRepository securityContextRepository,
 			@Value("${server.servlet.session.cookie.secure:false}") boolean cookieSeguro) {
 		this.usuarioService = usuarioService;
 		this.authService = authService;
 		this.dispositivoService = dispositivoService;
+		this.recuperacaoSenhaService = recuperacaoSenhaService;
 		this.controleAcesso = controleAcesso;
 		this.securityContextRepository = securityContextRepository;
 		this.cookieSeguro = cookieSeguro;
@@ -114,6 +121,26 @@ public class AuthController {
 		} catch (RuntimeException e) {
 			log.error("Falha ao registrar o dispositivo do login", e);
 		}
+	}
+
+	// Recuperação de senha (RN97 a RN99). Sempre 204: a resposta não revela se o e-mail tem conta
+	@PostMapping("/recuperacao-senha")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void solicitarRecuperacao(@Valid @RequestBody RecuperacaoSenhaRequest dados) {
+		recuperacaoSenhaService.solicitar(dados.email());
+	}
+
+	// O token vai sempre no corpo, nunca na URL, para não ficar em logs de acesso
+	@PostMapping("/recuperacao-senha/validacao")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void validarRecuperacao(@Valid @RequestBody TokenRecuperacaoRequest dados) {
+		recuperacaoSenhaService.validar(dados.token());
+	}
+
+	@PostMapping("/recuperacao-senha/redefinicao")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void redefinirSenha(@Valid @RequestBody RedefinicaoSenhaRequest dados) {
+		recuperacaoSenhaService.redefinir(dados);
 	}
 
 	@GetMapping("/me")

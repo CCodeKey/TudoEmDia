@@ -1,28 +1,16 @@
 package ted.com.tudoemdia.service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Optional;
-import java.util.concurrent.Executor;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
+import ted.com.tudoemdia.config.EnderecoFrontend;
 import ted.com.tudoemdia.model.DispositivoConhecido;
 import ted.com.tudoemdia.repository.DispositivoConhecidoRepository;
 import ted.com.tudoemdia.repository.UsuarioRepository;
@@ -32,8 +20,6 @@ import ted.com.tudoemdia.security.UsuarioAutenticado;
 @Service
 public class DispositivoService {
 
-	private static final Logger log = LoggerFactory.getLogger(DispositivoService.class);
-
 	public static final String COOKIE = "TED_DISPOSITIVO";
 	// Um dispositivo sem login por mais de um ano volta a ser tratado como novo (RN96)
 	public static final Duration VALIDADE = Duration.ofDays(365);
@@ -42,20 +28,19 @@ public class DispositivoService {
 	private static final int TAMANHO_MAXIMO_TOKEN = 64;
 	private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm");
 
-	private final SecureRandom aleatorio = new SecureRandom();
 	private final DispositivoConhecidoRepository dispositivoRepository;
 	private final UsuarioRepository usuarioRepository;
 	private final EmailService emailService;
-	private final Executor executor;
+	private final EnderecoFrontend enderecoFrontend;
 	private final Clock clock;
 
 	public DispositivoService(DispositivoConhecidoRepository dispositivoRepository,
-			UsuarioRepository usuarioRepository, EmailService emailService,
-			@Qualifier("applicationTaskExecutor") Executor executor, Clock clock) {
+			UsuarioRepository usuarioRepository, EmailService emailService, EnderecoFrontend enderecoFrontend,
+			Clock clock) {
 		this.dispositivoRepository = dispositivoRepository;
 		this.usuarioRepository = usuarioRepository;
 		this.emailService = emailService;
-		this.executor = executor;
+		this.enderecoFrontend = enderecoFrontend;
 		this.clock = clock;
 	}
 
@@ -68,7 +53,7 @@ public class DispositivoService {
 		LocalDateTime agora = LocalDateTime.now(clock);
 		String token = null;
 		if (StringUtils.hasText(tokenCookie) && tokenCookie.length() <= TAMANHO_MAXIMO_TOKEN) {
-			String hashCookie = hash(tokenCookie);
+			String hashCookie = TokenSeguro.hash(tokenCookie);
 			Optional<DispositivoConhecido> conhecido = dispositivoRepository
 					.findByUsuarioIdAndHashToken(usuario.id(), hashCookie);
 			if (conhecido.isPresent()) {
@@ -81,47 +66,26 @@ public class DispositivoService {
 			}
 		}
 		if (token == null) {
-			token = novoToken();
+			token = TokenSeguro.gerar();
 		}
 
 		boolean primeiroDispositivo = !dispositivoRepository.existsByUsuarioId(usuario.id());
 		DispositivoConhecido dispositivo = new DispositivoConhecido();
 		dispositivo.setUsuario(usuarioRepository.getReferenceById(usuario.id()));
-		dispositivo.setHashToken(hash(token));
+		dispositivo.setHashToken(TokenSeguro.hash(token));
 		dispositivo.setDescricao(descrever(userAgent));
 		dispositivo.setUltimoAcesso(agora);
 		dispositivoRepository.save(dispositivo);
 
 		if (!primeiroDispositivo) {
-			avisarAposCommit(usuario.email(), texto(usuario.nome(), dispositivo.getDescricao(), ip, agora));
+			// Em segundo plano: as novas tentativas do EmailService não podem atrasar o login
+			emailService.enviarEmSegundoPlano(usuario.email(), ASSUNTO, texto(usuario.nome(),
+					dispositivo.getDescricao(), ip, agora, enderecoFrontend.link("/recuperar-senha")), false);
 		}
 		return token;
 	}
 
-	// Em segundo plano: as novas tentativas do EmailService não podem atrasar o login
-	private void avisarAposCommit(String email, String texto) {
-		Runnable envio = () -> executor.execute(() -> {
-			try {
-				emailService.enviar(email, ASSUNTO, texto);
-			} catch (MailException e) {
-				// Já registrado em log pelo EmailService
-			} catch (RuntimeException e) {
-				log.error("Falha ao avisar sobre acesso em novo dispositivo", e);
-			}
-		});
-		if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-			envio.run();
-			return;
-		}
-		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-			@Override
-			public void afterCommit() {
-				envio.run();
-			}
-		});
-	}
-
-	static String texto(String nome, String dispositivo, String ip, LocalDateTime quando) {
+	static String texto(String nome, String dispositivo, String ip, LocalDateTime quando, String linkRecuperacao) {
 		return """
 				Olá, %s.
 
@@ -134,9 +98,10 @@ public class DispositivoService {
 				Se foi você, não precisa fazer nada.
 
 				Se você não reconhece este acesso, alguém pode ter descoberto a sua senha. \
-				Entre em contato com o suporte do TudoEmDia o quanto antes.
+				Troque a senha agora mesmo pelo link abaixo:
+				%s
 				""".formatted(nome, quando.format(DATA_HORA), dispositivo,
-				StringUtils.hasText(ip) ? ip : "não identificado");
+				StringUtils.hasText(ip) ? ip : "não identificado", linkRecuperacao);
 	}
 
 	// Descrição genérica, a partir do User-Agent, para a pessoa reconhecer o aparelho
@@ -179,20 +144,5 @@ public class DispositivoService {
 			return navegador;
 		}
 		return navegador + " no " + sistema;
-	}
-
-	private String novoToken() {
-		byte[] bytes = new byte[32];
-		aleatorio.nextBytes(bytes);
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-	}
-
-	static String hash(String token) {
-		try {
-			byte[] resumo = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
-			return HexFormat.of().formatHex(resumo);
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException("SHA-256 indisponível", e);
-		}
 	}
 }

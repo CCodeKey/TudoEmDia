@@ -70,13 +70,14 @@ export async function mensagem(pagina, texto) {
   await expect(pagina.getByRole('status').getByText(texto)).toBeVisible();
 }
 
-// Lê no Mailpit o último e-mail enviado para o endereço
-export async function ultimoEmail(request, para) {
+// Lê no Mailpit o último e-mail enviado para o endereço (e, se informado, com o assunto)
+export async function ultimoEmail(request, para, assunto) {
   let encontrado = null;
+  const consulta = encodeURIComponent(`to:"${para}"${assunto ? ` subject:"${assunto}"` : ''}`);
   await expect
     .poll(
       async () => {
-        const busca = await (await request.get(`${MAILPIT}/api/v1/search?query=to:"${para}"`)).json();
+        const busca = await (await request.get(`${MAILPIT}/api/v1/search?query=${consulta}`)).json();
         encontrado = busca.messages?.[0] ?? null;
         return Boolean(encontrado);
       },

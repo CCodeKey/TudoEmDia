@@ -18,6 +18,8 @@ import { Obrigacoes } from '../pages/Obrigacoes';
 import { Pagamentos } from '../pages/Pagamentos';
 import { Painel } from '../pages/Painel';
 import { Recorrencias } from '../pages/Recorrencias';
+import { RecuperarSenha } from '../pages/RecuperarSenha';
+import { RedefinirSenha } from '../pages/RedefinirSenha';
 import { ComPermissao, PaginaInicial, RotaPrivada, SoVisitante } from './Protecoes';
 
 export function AppRoutes() {
@@ -28,6 +30,8 @@ export function AppRoutes() {
         <Route path="/login" element={<SoVisitante><Login /></SoVisitante>} />
         <Route path="/cadastro" element={<SoVisitante><Cadastro /></SoVisitante>} />
         <Route path="/convites/:token" element={<Convite />} />
+        <Route path="/recuperar-senha" element={<SoVisitante><RecuperarSenha /></SoVisitante>} />
+        <Route path="/redefinir-senha" element={<RedefinirSenha />} />
       </Route>
       <Route path="/" element={<PaginaInicial />} />
       <Route path="/privacidade" element={<Institucional tipo="privacidade" />} />

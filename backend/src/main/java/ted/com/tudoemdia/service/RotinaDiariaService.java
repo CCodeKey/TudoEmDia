@@ -19,6 +19,7 @@ import ted.com.tudoemdia.repository.DispositivoConhecidoRepository;
 import ted.com.tudoemdia.repository.DocumentoRepository;
 import ted.com.tudoemdia.repository.ObrigacaoRepository;
 import ted.com.tudoemdia.repository.RecorrenciaRepository;
+import ted.com.tudoemdia.repository.RecuperacaoSenhaRepository;
 
 // Rotinas agendadas; todas idempotentes, podem ser executadas de novo sem efeito duplicado (docs/07-arquitetura.md)
 @Service
@@ -31,6 +32,7 @@ public class RotinaDiariaService {
 	private final ConviteRepository conviteRepository;
 	private final RecorrenciaRepository recorrenciaRepository;
 	private final DispositivoConhecidoRepository dispositivoRepository;
+	private final RecuperacaoSenhaRepository recuperacaoSenhaRepository;
 	private final RecorrenciaService recorrenciaService;
 	private final AlertaService alertaService;
 	private final TransactionTemplate transacao;
@@ -38,13 +40,15 @@ public class RotinaDiariaService {
 
 	public RotinaDiariaService(ObrigacaoRepository obrigacaoRepository, DocumentoRepository documentoRepository,
 			ConviteRepository conviteRepository, RecorrenciaRepository recorrenciaRepository,
-			DispositivoConhecidoRepository dispositivoRepository, RecorrenciaService recorrenciaService,
+			DispositivoConhecidoRepository dispositivoRepository,
+			RecuperacaoSenhaRepository recuperacaoSenhaRepository, RecorrenciaService recorrenciaService,
 			AlertaService alertaService, TransactionTemplate transacao, Clock clock) {
 		this.obrigacaoRepository = obrigacaoRepository;
 		this.documentoRepository = documentoRepository;
 		this.conviteRepository = conviteRepository;
 		this.recorrenciaRepository = recorrenciaRepository;
 		this.dispositivoRepository = dispositivoRepository;
+		this.recuperacaoSenhaRepository = recuperacaoSenhaRepository;
 		this.recorrenciaService = recorrenciaService;
 		this.alertaService = alertaService;
 		this.transacao = transacao;
@@ -61,6 +65,8 @@ public class RotinaDiariaService {
 		// RN96
 		Integer dispositivos = transacao.execute(status -> dispositivoRepository
 				.excluirSemUsoDesde(LocalDateTime.now(clock).minus(DispositivoService.VALIDADE)));
+		// RN98: links vencidos já não valem; aqui só deixam de ocupar espaço
+		transacao.executeWithoutResult(status -> recuperacaoSenhaRepository.excluirExpiradas(LocalDateTime.now(clock)));
 
 		List<String> recorrencias = transacao
 				.execute(status -> recorrenciaRepository.findByAtivaTrue().stream().map(Recorrencia::getId).toList());

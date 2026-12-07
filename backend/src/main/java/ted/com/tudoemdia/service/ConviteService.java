@@ -1,15 +1,9 @@
 package ted.com.tudoemdia.service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -41,7 +35,6 @@ public class ConviteService {
 	static final Duration VALIDADE = Duration.ofDays(7); // RN15
 	private static final DateTimeFormatter FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-	private final SecureRandom geradorToken = new SecureRandom();
 	private final ConviteRepository conviteRepository;
 	private final UsuarioEmpresaRepository usuarioEmpresaRepository;
 	private final ControleAcesso controleAcesso;
@@ -77,7 +70,7 @@ public class ConviteService {
 		}
 
 		// Só o hash do token fica no banco; o token vai apenas no link do e-mail
-		String token = gerarToken();
+		String token = TokenSeguro.gerar();
 		Empresa empresa = vinculo.getEmpresa();
 		Convite convite = new Convite();
 		convite.setEmpresa(empresa);
@@ -86,7 +79,7 @@ public class ConviteService {
 		convite.setPerfilConvidado(dados.perfil());
 		convite.setDataEnvio(agora);
 		convite.setDataExpiracao(agora.plus(VALIDADE));
-		convite.setTokenHash(hash(token));
+		convite.setTokenHash(TokenSeguro.hash(token));
 		conviteRepository.save(convite);
 
 		emailService.enviarAposCommit(email, "Convite para acessar " + empresa.getNome() + " no TudoEmDia",
@@ -155,7 +148,7 @@ public class ConviteService {
 	}
 
 	private Convite buscarPorToken(String token) {
-		return conviteRepository.findByTokenHash(hash(token))
+		return conviteRepository.findByTokenHash(TokenSeguro.hash(token))
 				.orElseThrow(() -> new RecursoNaoEncontradoException("Convite não encontrado."));
 	}
 
@@ -182,18 +175,4 @@ public class ConviteService {
 				token, convite.getDataExpiracao().format(FORMATO_DATA));
 	}
 
-	private String gerarToken() {
-		byte[] bytes = new byte[32];
-		geradorToken.nextBytes(bytes);
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-	}
-
-	private static String hash(String token) {
-		try {
-			MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			return HexFormat.of().formatHex(digest.digest(token.getBytes(StandardCharsets.UTF_8)));
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
-		}
-	}
 }
