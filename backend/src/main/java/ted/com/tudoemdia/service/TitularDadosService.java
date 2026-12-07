@@ -17,6 +17,7 @@ import ted.com.tudoemdia.model.UsuarioEmpresa;
 import ted.com.tudoemdia.model.enuns.Perfil;
 import ted.com.tudoemdia.model.enuns.StatusConvite;
 import ted.com.tudoemdia.repository.ConviteRepository;
+import ted.com.tudoemdia.repository.DispositivoConhecidoRepository;
 import ted.com.tudoemdia.repository.PagamentoRepository;
 import ted.com.tudoemdia.repository.UsuarioEmpresaRepository;
 import ted.com.tudoemdia.repository.UsuarioRepository;
@@ -33,16 +34,19 @@ public class TitularDadosService {
 	private final UsuarioEmpresaRepository usuarioEmpresaRepository;
 	private final ConviteRepository conviteRepository;
 	private final PagamentoRepository pagamentoRepository;
+	private final DispositivoConhecidoRepository dispositivoRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final ControleAcesso controleAcesso;
 
 	public TitularDadosService(UsuarioRepository usuarioRepository, UsuarioEmpresaRepository usuarioEmpresaRepository,
 			ConviteRepository conviteRepository, PagamentoRepository pagamentoRepository,
-			PasswordEncoder passwordEncoder, ControleAcesso controleAcesso) {
+			DispositivoConhecidoRepository dispositivoRepository, PasswordEncoder passwordEncoder,
+			ControleAcesso controleAcesso) {
 		this.usuarioRepository = usuarioRepository;
 		this.usuarioEmpresaRepository = usuarioEmpresaRepository;
 		this.conviteRepository = conviteRepository;
 		this.pagamentoRepository = pagamentoRepository;
+		this.dispositivoRepository = dispositivoRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.controleAcesso = controleAcesso;
 	}
@@ -59,9 +63,14 @@ public class TitularDadosService {
 				.map(convite -> new DadosTitularResponse.ConviteRecebido(convite.getEmpresa().getNome(),
 						convite.getPerfilConvidado(), convite.getStatus(), convite.getDataEnvio()))
 				.toList();
+		List<DadosTitularResponse.Dispositivo> dispositivos = dispositivoRepository
+				.findByUsuarioIdOrderByUltimoAcessoDesc(usuario.getId()).stream()
+				.map(dispositivo -> new DadosTitularResponse.Dispositivo(dispositivo.getDescricao(),
+						dispositivo.getDataCriacao(), dispositivo.getUltimoAcesso()))
+				.toList();
 		return new DadosTitularResponse(usuario.getId(), usuario.getNome(), usuario.getEmail(),
 				usuario.getDataCriacao(), usuario.getDataAceiteTermos(), vinculos, convites,
-				pagamentoRepository.countByUsuarioId(usuario.getId()));
+				pagamentoRepository.countByUsuarioId(usuario.getId()), dispositivos);
 	}
 
 	// Anonimiza em vez de apagar: o histórico de pagamentos e edições é preservado (RN21, RN73),
@@ -104,6 +113,7 @@ public class TitularDadosService {
 		usuario.setSenha(passwordEncoder.encode(senhaAleatoria()));
 		usuario.setTentativasLoginFalhas(0);
 		usuario.setBloqueadoAte(null);
+		dispositivoRepository.excluirDoUsuario(usuario.getId());
 	}
 
 	private Usuario usuarioLogado() {

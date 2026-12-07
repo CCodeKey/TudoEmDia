@@ -3,6 +3,7 @@ package ted.com.tudoemdia;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 import java.io.ByteArrayOutputStream;
@@ -32,6 +33,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import ted.com.tudoemdia.service.DispositivoService;
 import ted.com.tudoemdia.service.EmailService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -325,6 +327,80 @@ class FluxoApiTests {
 		// Bloqueado por 15 minutos, mesmo com a senha certa (RN06)
 		assertThat(tentativa.enviar("POST", "/api/auth/login", "{\"email\":\"katia@teste.com\",\"senha\":\"Senha123\"}")
 				.status()).isEqualTo(429);
+	}
+
+	// RN95: o primeiro dispositivo é registrado sem aviso; um navegador novo gera o e-mail, um conhecido não
+	@Test
+	void avisaPorEmailQuandoAContaEAcessadaEmDispositivoNovo() throws Exception {
+		Cliente notebook = novoUsuario("Lia", "lia@teste.com");
+		String login = "{\"email\":\"lia@teste.com\",\"senha\":\"Senha123\"}";
+		String assunto = "Novo acesso à sua conta no TudoEmDia";
+
+		Cliente celular = new Cliente();
+		celular.get("/api/auth/csrf");
+		assertThat(celular.enviar("POST", "/api/auth/login", login).status()).isEqualTo(200);
+		ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
+		verify(emailService, timeout(5000)).enviar(eq("lia@teste.com"), eq(assunto), texto.capture());
+		assertThat(texto.getValue()).contains("Olá, Lia.").contains("Endereço IP:");
+
+		// Novos logins nos dois navegadores, que já são conhecidos: nenhum aviso a mais
+		notebook.enviar("POST", "/api/auth/logout", null);
+		notebook.get("/api/auth/csrf");
+		assertThat(notebook.enviar("POST", "/api/auth/login", login).status()).isEqualTo(200);
+		celular.enviar("POST", "/api/auth/logout", null);
+		celular.get("/api/auth/csrf");
+		assertThat(celular.enviar("POST", "/api/auth/login", login).status()).isEqualTo(200);
+		Thread.sleep(500);
+		verify(emailService).enviar(eq("lia@teste.com"), eq(assunto), anyString());
+
+		// Cookie inventado não engana: conta como dispositivo novo
+		Cliente intruso = new Cliente();
+		intruso.cookies.getCookieStore().add(URI.create("http://localhost:" + porta),
+				cookieDeDispositivo("token-inventado"));
+		intruso.get("/api/auth/csrf");
+		assertThat(intruso.enviar("POST", "/api/auth/login", login).status()).isEqualTo(200);
+		verify(emailService, timeout(5000).times(2)).enviar(eq("lia@teste.com"), eq(assunto), anyString());
+
+		assertThat(notebook.get("/api/conta/dados").corpo().get("dispositivos").size()).isEqualTo(3);
+	}
+
+	// RN95: várias pessoas revezando o mesmo navegador; cada uma é avisada uma única vez sobre ele
+	@Test
+	void navegadorCompartilhadoAvisaCadaContaUmaUnicaVez() throws Exception {
+		novoUsuario("Rui", "rui@teste.com");
+		novoUsuario("Sara", "sara@teste.com");
+		String assunto = "Novo acesso à sua conta no TudoEmDia";
+		Cliente computadorDaRecepcao = new Cliente();
+
+		for (int rodada = 0; rodada < 3; rodada++) {
+			for (String email : new String[] { "rui@teste.com", "sara@teste.com" }) {
+				computadorDaRecepcao.get("/api/auth/csrf");
+				assertThat(computadorDaRecepcao.enviar("POST", "/api/auth/login",
+						"{\"email\":\"%s\",\"senha\":\"Senha123\"}".formatted(email)).status()).isEqualTo(200);
+				computadorDaRecepcao.enviar("POST", "/api/auth/logout", null);
+			}
+		}
+
+		verify(emailService, timeout(5000)).enviar(eq("rui@teste.com"), eq(assunto), anyString());
+		verify(emailService, timeout(5000)).enviar(eq("sara@teste.com"), eq(assunto), anyString());
+		Thread.sleep(500);
+		verify(emailService).enviar(eq("rui@teste.com"), eq(assunto), anyString());
+		verify(emailService).enviar(eq("sara@teste.com"), eq(assunto), anyString());
+
+		// Um único registro do navegador em cada conta, e um único cookie no navegador
+		long cookiesDeDispositivo = computadorDaRecepcao.cookies.getCookieStore().getCookies().stream()
+				.filter(cookie -> cookie.getName().equals(DispositivoService.COOKIE)).count();
+		assertThat(cookiesDeDispositivo).isEqualTo(1);
+		computadorDaRecepcao.get("/api/auth/csrf");
+		computadorDaRecepcao.enviar("POST", "/api/auth/login", "{\"email\":\"rui@teste.com\",\"senha\":\"Senha123\"}");
+		assertThat(computadorDaRecepcao.get("/api/conta/dados").corpo().get("dispositivos").size()).isEqualTo(2);
+	}
+
+	private static HttpCookie cookieDeDispositivo(String valor) {
+		HttpCookie cookie = new HttpCookie(DispositivoService.COOKIE, valor);
+		cookie.setPath("/api/auth");
+		cookie.setVersion(0);
+		return cookie;
 	}
 
 	@Test

@@ -120,6 +120,45 @@ export function Conta() {
         </table>
       </section>
 
+      <section className="cartao tabela-envoltorio">
+        <div className="cartao__cabecalho" style={{ paddingBottom: 14 }}>
+          <h2>Dispositivos reconhecidos</h2>
+        </div>
+        <div className="cartao__corpo">
+          <p className="texto-secundario">
+            Enviamos um aviso para o seu e-mail quando alguém entra na sua conta por um navegador que não está nesta
+            lista. O endereço IP não é guardado.
+          </p>
+        </div>
+        <table className="tabela">
+          <thead>
+            <tr>
+              <th>Dispositivo</th>
+              <th>Primeiro acesso</th>
+              <th>Último acesso</th>
+            </tr>
+          </thead>
+          <tbody>
+            {dados.dispositivos.map((dispositivo) => (
+              <tr key={`d-${dispositivo.primeiroAcesso}-${dispositivo.descricao}`}>
+                <td className="tabela__principal" data-rotulo="">
+                  {dispositivo.descricao}
+                </td>
+                <td data-rotulo="Primeiro acesso">{formatarDataHora(dispositivo.primeiroAcesso)}</td>
+                <td data-rotulo="Último acesso">{formatarDataHora(dispositivo.ultimoAcesso)}</td>
+              </tr>
+            ))}
+            {!dados.dispositivos.length && (
+              <tr>
+                <td colSpan={3} className="texto-secundario" data-rotulo="">
+                  Nenhum dispositivo registrado ainda.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+
       <section className="cartao cartao--perigo">
         <div className="cartao__cabecalho">
           <h2>Excluir conta</h2>

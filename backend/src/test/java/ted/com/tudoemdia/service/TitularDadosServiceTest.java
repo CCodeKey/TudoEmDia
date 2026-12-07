@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -21,6 +23,7 @@ import ted.com.tudoemdia.model.UsuarioEmpresa;
 import ted.com.tudoemdia.model.enuns.Perfil;
 import ted.com.tudoemdia.model.enuns.StatusConvite;
 import ted.com.tudoemdia.repository.ConviteRepository;
+import ted.com.tudoemdia.repository.DispositivoConhecidoRepository;
 import ted.com.tudoemdia.repository.PagamentoRepository;
 import ted.com.tudoemdia.repository.UsuarioEmpresaRepository;
 import ted.com.tudoemdia.repository.UsuarioRepository;
@@ -34,9 +37,10 @@ class TitularDadosServiceTest {
 	private final ConviteRepository conviteRepository = mock(ConviteRepository.class);
 	private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
 	private final ControleAcesso controleAcesso = mock(ControleAcesso.class);
+	private final DispositivoConhecidoRepository dispositivoRepository = mock(DispositivoConhecidoRepository.class);
 	private final TitularDadosService titularDadosService = new TitularDadosService(usuarioRepository,
-			usuarioEmpresaRepository, conviteRepository, mock(PagamentoRepository.class), passwordEncoder,
-			controleAcesso);
+			usuarioEmpresaRepository, conviteRepository, mock(PagamentoRepository.class), dispositivoRepository,
+			passwordEncoder, controleAcesso);
 	private final Usuario usuario = new Usuario();
 	private final UsuarioEmpresa vinculo = new UsuarioEmpresa();
 
@@ -74,6 +78,7 @@ class TitularDadosServiceTest {
 		assertThat(vinculo.isAtivo()).isFalse();
 		assertThat(recebido.getEmailConvidado()).isEqualTo("removido-u1@tudoemdia.invalid");
 		assertThat(recebido.getStatus()).isEqualTo(StatusConvite.CANCELADO);
+		verify(dispositivoRepository).excluirDoUsuario("u1");
 	}
 
 	@Test
@@ -81,6 +86,7 @@ class TitularDadosServiceTest {
 		assertThatThrownBy(() -> titularDadosService.excluirConta(new ExclusaoContaRequest("errada")))
 				.isInstanceOf(AcessoNegadoException.class);
 		assertThat(usuario.getNome()).isEqualTo("Bruno");
+		verify(dispositivoRepository, never()).excluirDoUsuario(any());
 	}
 
 	@Test

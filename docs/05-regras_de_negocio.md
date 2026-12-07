@@ -12,6 +12,8 @@
 |  | RN06 | Após 5 tentativas erradas seguidas, o login fica bloqueado por 15 minutos. |
 |  | RN07 | A sessão expira após 30 minutos sem atividade. |
 |  | RN08 | A mensagem de erro não informa se o problema está no e-mail ou na senha. |
+|  | RN95 | Um login em um navegador que a conta ainda não conhece gera um aviso por e-mail ao usuário, com data, hora, navegador, sistema e IP. O primeiro dispositivo da conta é registrado sem aviso. Cada navegador é registrado uma única vez por conta: várias pessoas podem usar o mesmo navegador, e cada uma recebe no máximo um aviso sobre ele. |
+|  | RN96 | Um dispositivo sem login por mais de um ano deixa de ser conhecido. A exclusão da conta remove todos os dispositivos registrados. |
 | RF03 Cadastrar empresa | RN09 | O CNPJ é obrigatório, deve ser válido e não pode estar cadastrado em outra empresa. |
 |  | RN10 | Quem cadastra a empresa passa a ser o seu proprietário. |
 |  | RN11 | Um usuário pode estar vinculado a várias empresas, com um perfil diferente em cada uma. |
