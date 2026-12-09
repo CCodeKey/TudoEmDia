@@ -18,6 +18,13 @@ export function requisitosSenha(senha) {
   ];
 }
 
+// Mesma regra do servidor (RN03): pelo menos 8 caracteres, com letra e número
+export function validarSenha(senha) {
+  if (senha.length < 8) return 'A senha deve ter pelo menos 8 caracteres.';
+  if (!/[A-Za-z]/.test(senha) || !/\d/.test(senha)) return 'A senha deve ter pelo menos uma letra e um número.';
+  return null;
+}
+
 // 0 = Fraca (não cumpre o mínimo), 1 = Razoável, 2 = Boa, 3 = Forte
 export function nivelSenha(senha) {
   const requisitos = requisitosSenha(senha);

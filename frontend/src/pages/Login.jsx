@@ -38,6 +38,7 @@ export function Login() {
       <h2>Entrar</h2>
       <p>Bem-vindo de volta. Acesse com seu e-mail e senha.</p>
       <form className="formulario" onSubmit={enviar}>
+        {local.state?.aviso && !erro && <Aviso tom="sucesso">{local.state.aviso}</Aviso>}
         {erro && <Aviso tom="perigo">{erro}</Aviso>}
         <CampoTexto
           rotulo="E-mail"
@@ -54,6 +55,11 @@ export function Login() {
           onChange={(evento) => setSenha(evento.target.value)}
           required
         />
+        <p className="texto-secundario" style={{ marginTop: -6 }}>
+          <Link to="/recuperar-senha" state={{ email }}>
+            Esqueci minha senha
+          </Link>
+        </p>
         <Botao type="submit" variante="primario" bloco carregando={enviando}>
           Entrar
         </Botao>

@@ -1,4 +1,4 @@
-import { NIVEIS_SENHA, nivelSenha, requisitosSenha } from './senha';
+import { NIVEIS_SENHA, nivelSenha, requisitosSenha, validarSenha } from './senha';
 
 const rotulo = (senha) => NIVEIS_SENHA[nivelSenha(senha)].rotulo;
 
@@ -21,5 +21,14 @@ describe('força da senha', () => {
       .filter((requisito) => requisito.atendido)
       .map((requisito) => requisito.texto);
     expect(atendidos).toEqual(['Pelo menos 8 caracteres', 'Letras e números', 'Maiúsculas e minúsculas']);
+  });
+});
+
+describe('validarSenha', () => {
+  it('segue a mesma regra do servidor (RN03)', () => {
+    expect(validarSenha('curta1')).toBe('A senha deve ter pelo menos 8 caracteres.');
+    expect(validarSenha('somenteletras')).toBe('A senha deve ter pelo menos uma letra e um número.');
+    expect(validarSenha('12345678')).toBe('A senha deve ter pelo menos uma letra e um número.');
+    expect(validarSenha('NovaSenha9')).toBeNull();
   });
 });

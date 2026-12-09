@@ -3,6 +3,7 @@ package ted.com.tudoemdia;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 import java.io.ByteArrayOutputStream;
@@ -32,6 +33,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import ted.com.tudoemdia.service.DispositivoService;
 import ted.com.tudoemdia.service.EmailService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -48,9 +50,13 @@ class FluxoApiTests {
 	private static final byte[] PNG = { (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 1, 2, 3 };
 	private static final byte[] PDF = "%PDF-1.4 teste".getBytes(StandardCharsets.US_ASCII);
 	private static final Pattern LINK_CONVITE = Pattern.compile("/convites/([A-Za-z0-9_-]+)");
+	private static final Pattern LINK_REDEFINICAO = Pattern.compile("(\\S+)/redefinir-senha#token=([A-Za-z0-9_-]+)");
 
 	@Value("${local.server.port}")
 	private int porta;
+
+	@Value("${app.frontend-url}")
+	private String frontendUrl;
 
 	// Espiona o envio para capturar o link do convite, sem impedir o envio real
 	@MockitoSpyBean
@@ -325,6 +331,179 @@ class FluxoApiTests {
 		// Bloqueado por 15 minutos, mesmo com a senha certa (RN06)
 		assertThat(tentativa.enviar("POST", "/api/auth/login", "{\"email\":\"katia@teste.com\",\"senha\":\"Senha123\"}")
 				.status()).isEqualTo(429);
+	}
+
+	// RN95: o primeiro dispositivo é registrado sem aviso; um navegador novo gera o e-mail, um conhecido não
+	@Test
+	void avisaPorEmailQuandoAContaEAcessadaEmDispositivoNovo() throws Exception {
+		Cliente notebook = novoUsuario("Lia", "lia@teste.com");
+		String login = "{\"email\":\"lia@teste.com\",\"senha\":\"Senha123\"}";
+		String assunto = "Novo acesso à sua conta no TudoEmDia";
+
+		Cliente celular = new Cliente();
+		celular.get("/api/auth/csrf");
+		assertThat(celular.enviar("POST", "/api/auth/login", login).status()).isEqualTo(200);
+		ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
+		verify(emailService, timeout(5000)).enviar(eq("lia@teste.com"), eq(assunto), texto.capture(), eq(false));
+		assertThat(texto.getValue()).contains("Olá, Lia.").contains("Endereço IP:");
+
+		// Novos logins nos dois navegadores, que já são conhecidos: nenhum aviso a mais
+		notebook.enviar("POST", "/api/auth/logout", null);
+		notebook.get("/api/auth/csrf");
+		assertThat(notebook.enviar("POST", "/api/auth/login", login).status()).isEqualTo(200);
+		celular.enviar("POST", "/api/auth/logout", null);
+		celular.get("/api/auth/csrf");
+		assertThat(celular.enviar("POST", "/api/auth/login", login).status()).isEqualTo(200);
+		Thread.sleep(500);
+		verify(emailService).enviar(eq("lia@teste.com"), eq(assunto), anyString(), eq(false));
+
+		// Cookie inventado não engana: conta como dispositivo novo
+		Cliente intruso = new Cliente();
+		intruso.cookies.getCookieStore().add(URI.create("http://localhost:" + porta),
+				cookieDeDispositivo("token-inventado"));
+		intruso.get("/api/auth/csrf");
+		assertThat(intruso.enviar("POST", "/api/auth/login", login).status()).isEqualTo(200);
+		verify(emailService, timeout(5000).times(2)).enviar(eq("lia@teste.com"), eq(assunto), anyString(), eq(false));
+
+		assertThat(notebook.get("/api/conta/dados").corpo().get("dispositivos").size()).isEqualTo(3);
+	}
+
+	// RN95: várias pessoas revezando o mesmo navegador; cada uma é avisada uma única vez sobre ele
+	@Test
+	void navegadorCompartilhadoAvisaCadaContaUmaUnicaVez() throws Exception {
+		novoUsuario("Rui", "rui@teste.com");
+		novoUsuario("Sara", "sara@teste.com");
+		String assunto = "Novo acesso à sua conta no TudoEmDia";
+		Cliente computadorDaRecepcao = new Cliente();
+
+		for (int rodada = 0; rodada < 3; rodada++) {
+			for (String email : new String[] { "rui@teste.com", "sara@teste.com" }) {
+				computadorDaRecepcao.get("/api/auth/csrf");
+				assertThat(computadorDaRecepcao.enviar("POST", "/api/auth/login",
+						"{\"email\":\"%s\",\"senha\":\"Senha123\"}".formatted(email)).status()).isEqualTo(200);
+				computadorDaRecepcao.enviar("POST", "/api/auth/logout", null);
+			}
+		}
+
+		verify(emailService, timeout(5000)).enviar(eq("rui@teste.com"), eq(assunto), anyString(), eq(false));
+		verify(emailService, timeout(5000)).enviar(eq("sara@teste.com"), eq(assunto), anyString(), eq(false));
+		Thread.sleep(500);
+		verify(emailService).enviar(eq("rui@teste.com"), eq(assunto), anyString(), eq(false));
+		verify(emailService).enviar(eq("sara@teste.com"), eq(assunto), anyString(), eq(false));
+
+		// Um único registro do navegador em cada conta, e um único cookie no navegador
+		long cookiesDeDispositivo = computadorDaRecepcao.cookies.getCookieStore().getCookies().stream()
+				.filter(cookie -> cookie.getName().equals(DispositivoService.COOKIE)).count();
+		assertThat(cookiesDeDispositivo).isEqualTo(1);
+		computadorDaRecepcao.get("/api/auth/csrf");
+		computadorDaRecepcao.enviar("POST", "/api/auth/login", "{\"email\":\"rui@teste.com\",\"senha\":\"Senha123\"}");
+		assertThat(computadorDaRecepcao.get("/api/conta/dados").corpo().get("dispositivos").size()).isEqualTo(2);
+	}
+
+	// RN100: desconectar um dispositivo encerra a sessão aberta nele, e só nele
+	@Test
+	void titularDesconectaUmDispositivoQueNaoReconhece() throws Exception {
+		Cliente notebook = novoUsuario("Nina", "nina@teste.com");
+		Cliente intruso = new Cliente();
+		intruso.get("/api/auth/csrf");
+		assertThat(intruso.enviar("POST", "/api/auth/login", "{\"email\":\"nina@teste.com\",\"senha\":\"Senha123\"}")
+				.status()).isEqualTo(200);
+		assertThat(intruso.get("/api/auth/me").status()).isEqualTo(200);
+
+		JsonNode dispositivos = notebook.get("/api/conta/dados").corpo().get("dispositivos");
+		assertThat(dispositivos.size()).isEqualTo(2);
+		String atual = null;
+		String outro = null;
+		for (JsonNode dispositivo : dispositivos) {
+			if (dispositivo.get("atual").asBoolean()) {
+				atual = dispositivo.get("id").asString();
+			} else {
+				outro = dispositivo.get("id").asString();
+			}
+		}
+		assertThat(atual).isNotNull();
+		assertThat(outro).isNotNull();
+
+		// O navegador em uso sai pelo "Sair", não pela lista
+		assertThat(notebook.enviar("DELETE", "/api/conta/dispositivos/" + atual, null).status()).isEqualTo(422);
+		// Outra conta não desconecta dispositivos da Nina
+		Cliente vizinho = novoUsuario("Otto", "otto@teste.com");
+		assertThat(vizinho.enviar("DELETE", "/api/conta/dispositivos/" + outro, null).status()).isEqualTo(404);
+		assertThat(intruso.get("/api/auth/me").status()).isEqualTo(200);
+
+		assertThat(notebook.enviar("DELETE", "/api/conta/dispositivos/" + outro, null).status()).isEqualTo(204);
+		assertThat(intruso.get("/api/auth/me").status()).isEqualTo(401);
+		assertThat(intruso.get("/api/conta/dados").status()).isEqualTo(401);
+		assertThat(notebook.get("/api/auth/me").status()).isEqualTo(200);
+		assertThat(notebook.get("/api/conta/dados").corpo().get("dispositivos").size()).isEqualTo(1);
+	}
+
+	// RN97 a RN99
+	@Test
+	void recuperaASenhaPorLinkDeUsoUnico() throws Exception {
+		Cliente sessaoAberta = novoUsuario("Tiago", "tiago@teste.com");
+		Cliente outraSessao = new Cliente();
+		outraSessao.get("/api/auth/csrf");
+		assertThat(outraSessao.enviar("POST", "/api/auth/login", "{\"email\":\"tiago@teste.com\",\"senha\":\"Senha123\"}")
+				.status()).isEqualTo(200);
+		Cliente visitante = new Cliente();
+		visitante.get("/api/auth/csrf");
+
+		// Mesma resposta, vazia, com ou sem conta: nada revela o e-mail nem o token
+		Resposta pedido = visitante.enviar("POST", "/api/auth/recuperacao-senha", "{\"email\":\"Tiago@teste.com\"}");
+		assertThat(pedido.status()).isEqualTo(204);
+		assertThat(pedido.corpo()).isNull();
+		assertThat(visitante.enviar("POST", "/api/auth/recuperacao-senha", "{\"email\":\"ninguem@teste.com\"}")
+				.status()).isEqualTo(204);
+
+		ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
+		verify(emailService, timeout(5000)).enviar(eq("tiago@teste.com"), eq("Redefinição de senha do TudoEmDia"),
+				texto.capture(), eq(true));
+		Matcher link = LINK_REDEFINICAO.matcher(texto.getValue());
+		assertThat(link.find()).isTrue();
+		// O link usa o endereço configurado, nunca o Host da requisição
+		assertThat(link.group(1)).isEqualTo(frontendUrl.replaceAll("/$", "")).doesNotContain(":" + porta);
+		String token = link.group(2);
+		assertThat(token).hasSize(43);
+
+		// Novo pedido logo em seguida não gera outro e-mail
+		visitante.enviar("POST", "/api/auth/recuperacao-senha", "{\"email\":\"tiago@teste.com\"}");
+		Thread.sleep(500);
+		verify(emailService).enviar(eq("tiago@teste.com"), eq("Redefinição de senha do TudoEmDia"), anyString(),
+				eq(true));
+
+		String corpoToken = "{\"token\":\"%s\"}";
+		assertThat(visitante.enviar("POST", "/api/auth/recuperacao-senha/validacao", corpoToken.formatted(token))
+				.status()).isEqualTo(204);
+		assertThat(visitante.enviar("POST", "/api/auth/recuperacao-senha/validacao", corpoToken.formatted("inventado"))
+				.status()).isEqualTo(422);
+		assertThat(visitante.enviar("POST", "/api/auth/recuperacao-senha/redefinicao",
+				"{\"token\":\"%s\",\"senha\":\"fraca\"}".formatted(token)).status()).isEqualTo(400);
+
+		String redefinicao = "{\"token\":\"%s\",\"senha\":\"NovaSenha9\"}".formatted(token);
+		assertThat(visitante.enviar("POST", "/api/auth/recuperacao-senha/redefinicao", redefinicao).status())
+				.isEqualTo(204);
+		// Uso único
+		Resposta reuso = visitante.enviar("POST", "/api/auth/recuperacao-senha/redefinicao", redefinicao);
+		assertThat(reuso.status()).isEqualTo(422);
+		assertThat(reuso.texto("detail")).isEqualTo("Este link de redefinição é inválido ou expirou. Peça um novo.");
+		verify(emailService, timeout(5000)).enviar(eq("tiago@teste.com"), eq("Sua senha do TudoEmDia foi alterada"),
+				anyString(), eq(false));
+		// As sessões abertas antes da troca caem na hora
+		assertThat(sessaoAberta.get("/api/auth/me").status()).isEqualTo(401);
+		assertThat(outraSessao.get("/api/auth/me").status()).isEqualTo(401);
+
+		assertThat(visitante.enviar("POST", "/api/auth/login", "{\"email\":\"tiago@teste.com\",\"senha\":\"Senha123\"}")
+				.status()).isEqualTo(401);
+		assertThat(visitante.enviar("POST", "/api/auth/login",
+				"{\"email\":\"tiago@teste.com\",\"senha\":\"NovaSenha9\"}").status()).isEqualTo(200);
+	}
+
+	private static HttpCookie cookieDeDispositivo(String valor) {
+		HttpCookie cookie = new HttpCookie(DispositivoService.COOKIE, valor);
+		cookie.setPath("/api/auth");
+		cookie.setVersion(0);
+		return cookie;
 	}
 
 	@Test

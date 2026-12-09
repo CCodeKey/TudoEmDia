@@ -15,9 +15,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import ted.com.tudoemdia.config.AplicacaoConfig;
 import ted.com.tudoemdia.model.Recorrencia;
 import ted.com.tudoemdia.repository.ConviteRepository;
+import ted.com.tudoemdia.repository.DispositivoConhecidoRepository;
 import ted.com.tudoemdia.repository.DocumentoRepository;
 import ted.com.tudoemdia.repository.ObrigacaoRepository;
 import ted.com.tudoemdia.repository.RecorrenciaRepository;
+import ted.com.tudoemdia.repository.RecuperacaoSenhaRepository;
 
 // Rotinas agendadas; todas idempotentes, podem ser executadas de novo sem efeito duplicado (docs/07-arquitetura.md)
 @Service
@@ -29,6 +31,8 @@ public class RotinaDiariaService {
 	private final DocumentoRepository documentoRepository;
 	private final ConviteRepository conviteRepository;
 	private final RecorrenciaRepository recorrenciaRepository;
+	private final DispositivoConhecidoRepository dispositivoRepository;
+	private final RecuperacaoSenhaRepository recuperacaoSenhaRepository;
 	private final RecorrenciaService recorrenciaService;
 	private final AlertaService alertaService;
 	private final TransactionTemplate transacao;
@@ -36,12 +40,15 @@ public class RotinaDiariaService {
 
 	public RotinaDiariaService(ObrigacaoRepository obrigacaoRepository, DocumentoRepository documentoRepository,
 			ConviteRepository conviteRepository, RecorrenciaRepository recorrenciaRepository,
-			RecorrenciaService recorrenciaService, AlertaService alertaService, TransactionTemplate transacao,
-			Clock clock) {
+			DispositivoConhecidoRepository dispositivoRepository,
+			RecuperacaoSenhaRepository recuperacaoSenhaRepository, RecorrenciaService recorrenciaService,
+			AlertaService alertaService, TransactionTemplate transacao, Clock clock) {
 		this.obrigacaoRepository = obrigacaoRepository;
 		this.documentoRepository = documentoRepository;
 		this.conviteRepository = conviteRepository;
 		this.recorrenciaRepository = recorrenciaRepository;
+		this.dispositivoRepository = dispositivoRepository;
+		this.recuperacaoSenhaRepository = recuperacaoSenhaRepository;
 		this.recorrenciaService = recorrenciaService;
 		this.alertaService = alertaService;
 		this.transacao = transacao;
@@ -55,6 +62,11 @@ public class RotinaDiariaService {
 		Integer vencidas = transacao.execute(status -> obrigacaoRepository.marcarVencidas(hoje));
 		Integer documentos = transacao.execute(status -> documentoRepository.marcarVencidos(hoje));
 		Integer convites = transacao.execute(status -> conviteRepository.expirarPendentes(LocalDateTime.now(clock)));
+		// RN96
+		Integer dispositivos = transacao.execute(status -> dispositivoRepository
+				.excluirSemUsoDesde(LocalDateTime.now(clock).minus(DispositivoService.VALIDADE)));
+		// RN98: links vencidos já não valem; aqui só deixam de ocupar espaço
+		transacao.executeWithoutResult(status -> recuperacaoSenhaRepository.excluirExpiradas(LocalDateTime.now(clock)));
 
 		List<String> recorrencias = transacao
 				.execute(status -> recorrenciaRepository.findByAtivaTrue().stream().map(Recorrencia::getId).toList());
@@ -67,7 +79,8 @@ public class RotinaDiariaService {
 			}
 		}
 		log.info("Rotina diária: {} obrigações vencidas, {} documentos vencidos, {} convites expirados, "
-				+ "{} ocorrências geradas", vencidas, documentos, convites, ocorrencias);
+				+ "{} dispositivos sem uso removidos, {} ocorrências geradas", vencidas, documentos, convites,
+				dispositivos, ocorrencias);
 	}
 
 	// Alertas de vencimento às 8h (RN79)

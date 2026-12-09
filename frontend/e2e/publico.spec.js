@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { SENHA, cadastrarPelaTela, cnpjValido, criarEmpresaPelaTela, sufixo } from './apoio';
+import { SENHA, cadastrarPelaTela, cnpjValido, criarEmpresaPelaTela, sufixo, ultimoEmail } from './apoio';
 
 test.describe('landing page', () => {
   test('apresenta o produto e leva ao cadastro e ao login', async ({ page }) => {
@@ -8,7 +8,8 @@ test.describe('landing page', () => {
     await expect(page.getByRole('heading', { name: 'Quem faz o TudoEmDia' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Política de privacidade' })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Começar agora' }).click();
+    // O botão aparece no topo e na chamada final; usa o do topo
+    await page.getByRole('link', { name: 'Começar agora' }).first().click();
     await expect(page).toHaveURL(/\/cadastro$/);
     await page.goBack();
     await page.getByRole('banner').getByRole('link', { name: 'Entrar' }).click();
@@ -115,6 +116,39 @@ test.describe('cadastro e login', () => {
     await page.getByLabel('Senha', { exact: true }).fill(SENHA);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).toHaveURL(/\/empresas$/);
+  });
+
+  test('recupera a senha pelo link do e-mail, que vale uma única vez', async ({ page, request }) => {
+    const email = `recupera.${sufixo()}@teste.com`;
+    await cadastrarPelaTela(page, { nome: 'Rita', email });
+    await page.getByRole('button', { name: 'Sair' }).click();
+
+    await page.getByRole('link', { name: 'Esqueci minha senha' }).click();
+    // Espera a nova tela: a navegação do router é assíncrona e o fill poderia cair no campo do login
+    await expect(page.getByRole('heading', { name: 'Recuperar senha' })).toBeVisible();
+    await page.getByLabel('E-mail').fill(email);
+    await page.getByRole('button', { name: 'Enviar link' }).click();
+    await expect(page.getByText('Confira seu e-mail')).toBeVisible();
+
+    const mensagem = await ultimoEmail(request, email, 'Redefinição de senha do TudoEmDia');
+    const link = mensagem.Text.match(/\S+\/redefinir-senha#token=[A-Za-z0-9_-]+/)[0];
+    const caminho = new URL(link).pathname + new URL(link).hash;
+    await page.goto(caminho);
+    // O token sai da barra de endereço assim que a página o lê
+    await expect(page).toHaveURL(/\/redefinir-senha$/);
+    await page.getByLabel('Nova senha', { exact: true }).fill('OutraSenha#2026');
+    await page.getByLabel('Confirme a nova senha').fill('OutraSenha#2026');
+    await page.getByRole('button', { name: 'Salvar nova senha' }).click();
+    await expect(page.getByText('Senha alterada. Entre com a nova senha.')).toBeVisible();
+
+    await page.getByLabel('E-mail').fill(email);
+    await page.getByLabel('Senha', { exact: true }).fill('OutraSenha#2026');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page).toHaveURL(/\/empresas$/);
+
+    // O mesmo link não funciona de novo
+    await page.goto(caminho);
+    await expect(page.getByText('Link inválido ou expirado')).toBeVisible();
   });
 
   test('rota protegida leva ao login e volta para ela depois', async ({ page }) => {

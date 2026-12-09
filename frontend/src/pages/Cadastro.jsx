@@ -6,13 +6,7 @@ import { Aviso } from '../components/ui/Estados';
 import { ForcaSenha } from '../components/ui/ForcaSenha';
 import { useAuth } from '../hooks/useAuth';
 import { destinoAposLogin } from '../utils/navegacao';
-
-// Mesma regra do servidor (RN03): pelo menos 8 caracteres, com letra e número
-function validarSenha(senha) {
-  if (senha.length < 8) return 'A senha deve ter pelo menos 8 caracteres.';
-  if (!/[A-Za-z]/.test(senha) || !/\d/.test(senha)) return 'A senha deve ter pelo menos uma letra e um número.';
-  return null;
-}
+import { validarSenha } from '../utils/senha';
 
 export function Cadastro() {
   const { cadastrar } = useAuth();
